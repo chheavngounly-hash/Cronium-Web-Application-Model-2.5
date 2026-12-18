@@ -27,6 +27,7 @@ interface NestsLeftSidebarProps {
   onToggleJoinNest: (nestId: string) => void;
   onOpenCreateNest: () => void;
   onOpenRustMatcher: () => void;
+  onOpenUserProfile?: (profileIdOrName: string) => void;
 }
 
 export function NestsLeftSidebar({
@@ -45,6 +46,7 @@ export function NestsLeftSidebar({
   onToggleJoinNest,
   onOpenCreateNest,
   onOpenRustMatcher,
+  onOpenUserProfile,
 }: NestsLeftSidebarProps) {
   const [directorySearch, setDirectorySearch] = useState('');
   const [showDiscover, setShowDiscover] = useState(false);
@@ -333,7 +335,24 @@ export function NestsLeftSidebar({
                     : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                 }`}
               >
-                <div className="relative shrink-0">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenUserProfile?.(dm.peerId);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onOpenUserProfile?.(dm.peerId);
+                    }
+                  }}
+                  title={`View ${dm.peerName}'s profile`}
+                  aria-label={`View ${dm.peerName}'s profile`}
+                  className="relative shrink-0 rounded-full hover:ring-2 hover:ring-[#5B43F6] transition-all cursor-pointer"
+                >
                   <Avatar
                     name={dm.peerName}
                     src={dm.peerAvatar}

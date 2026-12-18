@@ -191,16 +191,27 @@ export function CommunitiesModal({
                     className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/60 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className="w-10 h-10 rounded-xl text-xs font-bold text-white flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: nest.accentHex }}
-                      >
-                        {nest.name
-                          .split(' ')
-                          .slice(0, 2)
-                          .map((w) => w[0])
-                          .join('')}
-                      </span>
+                      <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-900 shrink-0 ring-1 ring-slate-200/80 dark:ring-slate-700">
+                        {nest.coverImage ? (
+                          <img
+                            src={nest.coverImage}
+                            alt={nest.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span
+                            className="w-full h-full text-xs font-bold text-white flex items-center justify-center"
+                            style={{ backgroundColor: nest.accentHex }}
+                          >
+                            {nest.name
+                              .split(' ')
+                              .slice(0, 2)
+                              .map((w) => w[0])
+                              .join('')}
+                          </span>
+                        )}
+                      </div>
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
                           {nest.name}

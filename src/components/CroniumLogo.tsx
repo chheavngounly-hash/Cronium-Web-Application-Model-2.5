@@ -5,25 +5,13 @@ interface CroniumLogoProps {
 
 export function CroniumLogo({ size = 32, className = '' }: CroniumLogoProps) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 1024 1024"
+    <img
+      src="/assets/aistudio/Cronium_brand_new_logo_18b0ec17.jpeg"
+      alt="Cronium logo"
       width={size}
       height={size}
-      className={`shrink-0 block ${className}`}
-      aria-label="Cronium emblem"
-    >
-      <rect x="8" y="8" width="1008" height="1008" rx="236" fill="#52B6FF" />
-      <rect x="98" y="98" width="828" height="828" rx="156" fill="#FFFFFF" />
-      <g fill="#171717">
-        <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M 194 172 C 236 270 298 450 220 760 L 315 628 L 352 788 L 514 456 L 470 428 C 376 322 284 232 194 172 Z M 288 288 C 346 342 418 412 472 454 L 418 528 L 326 626 C 334 502 318 382 288 288 Z"
-        />
-        <path d="M 410 278 L 750 338 C 675 382 610 410 546 418 Z" />
-        <path d="M 470 540 C 575 500 710 472 876 486 C 715 540 545 640 352 788 C 390 705 440 595 470 540 Z" />
-      </g>
-    </svg>
+      style={{ width: size, height: size }}
+      className={`object-contain shrink-0 select-none mix-blend-multiply dark:mix-blend-normal dark:rounded-lg dark:bg-white dark:p-[2px] ${className}`}
+    />
   );
 }

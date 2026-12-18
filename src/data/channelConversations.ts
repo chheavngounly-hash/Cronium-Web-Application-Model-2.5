@@ -17,27 +17,123 @@ interface RawChatLine {
 export const NEST_ICEBREAKER_SCRIPTS: Record<
   string,
   {
-    main: string;
-    local: string;
+    main: [string, string];
+    local: [string, string];
   }
 > = {
   oss_systems: {
-    main: "Welcome everyone! Quick warm-up from Rust: What is one simple tool, habit, or template that saved your team the most time this month? Drop a quick note below so others can try it too!",
-    local: "Hey neighbors! Weekend check-in from Rust: What is your go-to coffee spot, park walk, or cozy coworking corner in your city when you want a fresh burst of focus?",
+    main: [
+      "Always fun hearing what makes everyone's week run smoother — what's one simple tool, shortcut, or checklist that saved you time lately?",
+      "We love celebrating everyday wins here, big or small. What is something you built, fixed, or untangled this week that made you smile?",
+    ],
+    local: [
+      "Nothing beats stepping away from your desk for a fresh burst of focus! What's your favorite coffee shop, sunny park bench, or cozy library corner in town?",
+      "Weekend plans are always better with friendly faces around. Is anyone hosting a casual coffee catch-up or neighborhood coworking morning near you?",
+    ],
   },
   comm_ml: {
-    main: "Hello creators! Quick icebreaker from Rust: What is the most unexpectedly helpful way you used an everyday AI tool this week—from organizing notes to sketching a fresh idea?",
-    local: "Local check-in from Rust: Anyone visiting a museum exhibit, design talk, or weekend sketchbook coffee meetup near you soon? Share your city so nearby members can join!",
+    main: [
+      "It's amazing how creative everyday AI habits can get — what's the most unexpectedly helpful way you used an AI tool this week?",
+      "Fresh ideas often spark from a single curiosity. If you could build one calm, genuinely helpful side project this month, what would it do?",
+    ],
+    local: [
+      "Good conversations happen best offline over a warm drink! Anyone visiting a design talk, gallery, or sketchbook meetup in your city this weekend?",
+      "We have creative neighbors spread across so many cities here. Drop your city and favorite local hangout spot so nearby members can say hi!",
+    ],
   },
   comm_cyber: {
-    main: "Welcome in! Friendly icebreaker from Rust: What is one simple digital safety habit you recently shared with a friend or family member that gave them real peace of mind?",
-    local: "Neighborhood check-in from Rust: Have you spotted any great community workshops, library digital-literacy mornings, or local tech meetups happening around town this week?",
+    main: [
+      "Online safety feels so much easier when we share simple tips — what's one everyday privacy habit you recently passed along to a friend or family member?",
+      "Clear explanations beat complicated jargon every single time. What digital safety topic do you wish more people talked about in plain English?",
+    ],
+    local: [
+      "Local communities thrive when neighbors look out for one another. Have you spotted any friendly library workshops or tech help mornings around town?",
+      "Always nice to put real faces to usernames! Anyone up for a relaxed neighborhood coffee chat or weekend walk in your area this week?",
+    ],
   },
   comm_robotics: {
-    main: "Hey makers! Quick icebreaker from Rust: What was the very first hands-on project or gadget you ever built—even if it was just a cardboard prototype or a simple sensor light?",
-    local: "Local sky & workshop check-in from Rust: Clear skies or makerspace night in your area this weekend? Share where you like to stargaze or tinker with hardware nearby!",
+    main: [
+      "Every maker starts somewhere memorable — what was the very first hands-on gadget or cardboard prototype you ever put together?",
+      "Tinkering is half the joy of building things that move! What's one playful robotics or hardware idea currently sitting in your notebook?",
+    ],
+    local: [
+      "Clear night skies and open workbenches bring out the best conversations. Where do you like to stargaze, test drones, or tinker near your city?",
+      "Local makerspaces are always more fun with a buddy! Anyone planning a weekend workshop visit or casual hardware show-and-tell nearby?",
+    ],
+  },
+  comm_startups: {
+    main: [
+      "Early momentum usually starts with one honest conversation — what is the tiny experiment or MVP you're most excited to test this week?",
+      "Founders learn fastest from each other's real stories. What's one piece of advice you'd give someone launching their very first product?",
+    ],
+    local: [
+      "Building feels way less lonely when you grab coffee with fellow builders! Anyone hosting a casual founder walk or demo night in your city soon?",
+      "Great co-founders often meet over simple neighborhood chats. Where do you like to meet up locally to brainstorm new ideas?",
+    ],
+  },
+  comm_trailblazers: {
+    main: [
+      "Fresh air has a funny way of clearing the mind — what's the most memorable trail, sunrise view, or outdoor walk you've taken recently?",
+      "Every hiker has one small item they never leave home without! What's the favorite snack or piece of gear always tucked in your daypack?",
+    ],
+    local: [
+      "Morning trails are even better when you share the climb with friendly company. What's a great local loop or park walk near you for this weekend?",
+      "Post-hike coffee and pastries are practically a tradition here! Which neighborhood trailhead and bakery combo would you recommend to newcomers?",
+    ],
+  },
+  comm_creatives: {
+    main: [
+      "Inspiration tends to show up in the smallest everyday details — what book, film, poster, or color palette caught your eye this week?",
+      "Half-finished sketches often lead to the coolest breakthroughs. What creative piece are you currently noodling on that you'd love gentle feedback on?",
+    ],
+    local: [
+      "Local art walks and indie bookstores are goldmines for creative energy! What's your favorite neighborhood spot to wander when you need fresh inspiration?",
+      "Creating side-by-side makes everything more fun. Anyone up for a casual weekend café sketching or photo-walk session in your city?",
+    ],
+  },
+  comm_music: {
+    main: [
+      "A single great track can flip the mood of a whole afternoon — what song or album has been on repeat for you lately?",
+      "Jamming and learning new sounds keeps life lively! What instrument, beat, or melody have you been experimenting with this week?",
+    ],
+    local: [
+      "Live acoustic sets and cozy vinyl cafes hit differently in person. What's your favorite local listening spot or open-mic night around town?",
+      "Nothing beats trading playlists or strumming together in the park! Anyone up for a relaxed neighborhood listening session or jam this weekend?",
+    ],
+  },
+  comm_physics: {
+    main: [
+      "Curiosity starts with asking the simplest questions — what fascinating science fact or everyday phenomenon made you pause and smile recently?",
+      "The best explanations turn big mysteries into vivid stories. What topic in space, nature, or physics could you happily chat about for hours?",
+    ],
+    local: [
+      "Planetariums, science museums, and evening sky-watches are always better with curious friends! Any fun local exhibits or talks coming up near you?",
+      "Sometimes the best deep conversations happen over tea at a quiet café. Share your city if you'd enjoy a casual local science book or coffee chat!",
+    ],
   },
 };
+
+export function getNestIcebreakers(
+  nestId: string,
+  nestName: string,
+  channelName: string
+): [string, string] {
+  const scripts = NEST_ICEBREAKER_SCRIPTS[nestId];
+  const isLocal = channelName === 'local-conversation';
+  if (scripts) {
+    return isLocal ? scripts.local : scripts.main;
+  }
+  if (isLocal) {
+    return [
+      `Great conversations feel even warmer in person! What's your favorite cozy café, park walk, or local hangout spot in your city?`,
+      `Neighbors in ${nestName} love meeting up casually — is anyone planning a weekend coffee chat or neighborhood meetup near you?`,
+    ];
+  }
+  return [
+    `Welcome to ${nestName}! Always fun learning what brings everyone here — what's one project, curiosity, or everyday win on your mind this week?`,
+    `Friendly check-in from Rust: What is one helpful tip, resource, or favorite story you'd love to share with newcomers today?`,
+  ];
+}
 
 const RAW_CONVERSATIONS: Record<string, RawChatLine[]> = {
   // 1. High-Throughput OSS Systems — #general (21 friendly, practical messages from 16+ people)

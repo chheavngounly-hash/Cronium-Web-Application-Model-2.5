@@ -21,6 +21,7 @@ interface NotificationsViewProps {
   onToggleRead: (id: string) => void;
   onDismiss: (id: string) => void;
   onNavigateNotification: (item: NotificationItem) => void;
+  onOpenUserProfile?: (profileIdOrName: string) => void;
 }
 
 const CATEGORY_LABELS: Record<NotificationItem['category'], string> = {
@@ -50,6 +51,7 @@ export function NotificationsView({
   onToggleRead,
   onDismiss,
   onNavigateNotification,
+  onOpenUserProfile,
 }: NotificationsViewProps) {
   const [filter, setFilter] = useState<'all' | 'unread' | 'nest' | 'seed' | 'rust'>('all');
 
@@ -73,7 +75,7 @@ export function NotificationsView({
   }, [notifications, filter, searchQuery]);
 
   return (
-    <div className="view-enter w-full max-w-[660px] space-y-5">
+    <div className="view-enter w-full space-y-5">
       {/* Header Row matching Screenshot */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
@@ -155,13 +157,21 @@ export function NotificationsView({
                     <Bot className="w-[18px] h-[18px] text-[#4F39F6] dark:text-[#818CF8]" />
                   </div>
                 ) : (
-                  <Avatar
-                    name={item.actorName}
-                    src={item.actorAvatar}
-                    size="md"
-                    shape="circle"
-                    className="w-10 h-10"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => onOpenUserProfile?.(item.actorName)}
+                    aria-label={`View ${item.actorName}'s profile`}
+                    title={`View ${item.actorName}'s profile`}
+                    className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6] cursor-pointer"
+                  >
+                    <Avatar
+                      name={item.actorName}
+                      src={item.actorAvatar}
+                      size="md"
+                      shape="circle"
+                      className="w-10 h-10"
+                    />
+                  </button>
                 )}
               </div>
 

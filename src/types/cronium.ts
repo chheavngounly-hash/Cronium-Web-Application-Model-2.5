@@ -1,9 +1,16 @@
 export type NavSection =
+  | 'home'
   | 'nests'
   | 'seeds'
   | 'rust'
   | 'notifications'
   | 'profile';
+
+export interface HomeOnboardingPrompts {
+  rightNow: string;
+  topics: string;
+  offlineFun: string;
+}
 
 export type PlanTier = 'free' | 'plus' | 'pro';
 
@@ -166,8 +173,8 @@ export interface SeedPost {
   timestamp: string;
   audience: SeedAudience;
   content: string;
-  mediaImage: string;
-  mediaCaption: string;
+  mediaImage?: string;
+  mediaCaption?: string;
   tags: string[];
   reactions: {
     like: number;

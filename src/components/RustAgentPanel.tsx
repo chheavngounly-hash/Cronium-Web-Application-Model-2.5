@@ -43,6 +43,7 @@ interface RustAgentPanelProps {
   seeds: SeedPost[];
   onJoinNest: (nestId: string) => void;
   onOpenNest: (nestId: string, channelName?: string) => void;
+  onPostIcebreakerToNest?: (nestId: string, channelName: string, content: string) => void;
   onBack?: () => void;
   onExpandFull?: () => void;
 }
@@ -63,6 +64,29 @@ const BEYOND_APP_PROMPTS = [
   "What's trending in AI and tech this week?",
   'Help me brainstorm a creative weekend plan',
 ];
+
+const AI_ICEBREAKER_PROMPTS = [
+  'Draft a warm AI icebreaker for my Nest’s #general channel that invites everyone to share a small win',
+  'Suggest a friendly weekend coffee or walk-and-talk icebreaker for #local-conversation',
+];
+
+const ICEBREAKER_TEMPLATES: Record<'warm' | 'local' | 'showcase', string[]> = {
+  warm: [
+    'Hey everyone! Quick warm-up from Rust AI: What is one small everyday tool, habit, or shortcut that saved you time this week?',
+    'Welcome in! Friendly AI icebreaker: What is something new you learned recently that made you smile or sparked a fresh idea?',
+    'Mid-week check-in from Rust AI: If you could pair up with someone in this Nest for a relaxed 30-minute brainstorm, what topic would you pick?',
+  ],
+  local: [
+    'Hey neighbors! Quick local icebreaker from Rust AI: Any favorite quiet café, park trail, or coworking spot in your city you’d recommend for a weekend meetup?',
+    'Weekend check-in from Rust AI: Anyone nearby up for a casual Saturday coffee chat or a 30-minute walk-and-talk this week?',
+    'Local hello from Rust AI: What’s one neighborhood hangout or community event you’re looking forward to this month?',
+  ],
+  showcase: [
+    'Show & Tell icebreaker from Rust AI: Drop a quick snapshot or one-sentence update on a fun project or creative sketch you’re tinkering with right now!',
+    'Community spotlight from Rust AI: Share one helpful resource, guide, or article that beginners in this Nest would genuinely love.',
+    'Friday wins from Rust AI: Big or small, what’s one milestone you’re proud of wrapping up this week?',
+  ],
+};
 
 const STEP1_TOPIC_CHIPS = [
   'AI & Everyday Tools',
@@ -168,6 +192,7 @@ export function RustAgentPanel({
   nests,
   onJoinNest,
   onOpenNest,
+  onPostIcebreakerToNest,
   onBack,
   onExpandFull,
 }: RustAgentPanelProps) {
@@ -179,8 +204,19 @@ export function RustAgentPanel({
   // Header Menus & Plugins
   const [menuOpen, setMenuOpen] = useState(false);
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [icebreakerStudioOpen, setIcebreakerStudioOpen] = useState(false);
+  const [icebreakerNestId, setIcebreakerNestId] = useState<string>(
+    nests.find((n) => n.joined)?.id ?? nests[0]?.id ?? ''
+  );
+  const [icebreakerChannel, setIcebreakerChannel] = useState<'general' | 'local-conversation'>(
+    'general'
+  );
+  const [icebreakerTone, setIcebreakerTone] = useState<'warm' | 'local' | 'showcase'>('warm');
+  const [icebreakerIdx, setIcebreakerIdx] = useState(0);
+  const [icebreakerPostedNotice, setIcebreakerPostedNotice] = useState<string | null>(null);
   const [enabledPlugins, setEnabledPlugins] = useState<Record<string, boolean>>({
     nest_matcher: true,
+    ai_icebreakers: true,
     seeds_drafter: true,
     events_lookup: true,
   });
@@ -359,6 +395,10 @@ export function RustAgentPanel({
   };
 
   const handleHeaderBack = () => {
+    if (icebreakerStudioOpen) {
+      setIcebreakerStudioOpen(false);
+      return;
+    }
     if (mode === 'matcher') {
       onModeChange('general');
       return;
@@ -370,11 +410,41 @@ export function RustAgentPanel({
     onBack?.();
   };
 
+  const selectedIcebreakerNest =
+    nests.find((n) => n.id === icebreakerNestId) ?? nests.find((n) => n.joined) ?? nests[0];
+  const currentIcebreakerPool = ICEBREAKER_TEMPLATES[icebreakerTone];
+  const activeIcebreakerText =
+    currentIcebreakerPool[icebreakerIdx % currentIcebreakerPool.length];
+
+  const handleShuffleIcebreaker = () => {
+    setIcebreakerIdx((prev) => prev + 1);
+    setIcebreakerPostedNotice(null);
+  };
+
+  const handlePostGeneratedIcebreaker = () => {
+    if (!selectedIcebreakerNest) return;
+    if (onPostIcebreakerToNest) {
+      onPostIcebreakerToNest(
+        selectedIcebreakerNest.id,
+        icebreakerChannel,
+        activeIcebreakerText
+      );
+      setIcebreakerPostedNotice(
+        `Posted to ${selectedIcebreakerNest.name} (#${icebreakerChannel})`
+      );
+    } else {
+      void handleStarterPromptClick(
+        `Customize this icebreaker for ${selectedIcebreakerNest.name} (#${icebreakerChannel}): "${activeIcebreakerText}"`
+      );
+      setIcebreakerStudioOpen(false);
+    }
+  };
+
   return (
     <section
       aria-label="Rust AI Assistant"
       className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col overflow-hidden shadow-xs relative ${
-        compact ? 'h-[520px]' : 'h-[calc(100vh-10rem)] min-h-[560px] max-h-[720px]'
+        compact ? 'h-[540px]' : 'h-[calc(100vh-6.75rem)] min-h-[680px] max-h-[860px]'
       }`}
     >
       {/* Top Header Bar (Replicating Image 5) */}
@@ -481,11 +551,12 @@ export function RustAgentPanel({
                 key={item.id}
                 type="button"
                 onClick={() => {
+                  setIcebreakerStudioOpen(false);
                   onModeChange(item.id);
                   setMenuOpen(false);
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                  mode === item.id
+                  !icebreakerStudioOpen && mode === item.id
                     ? 'bg-[#6338F6] text-white'
                     : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[#6338F6]/50'
                 }`}
@@ -493,6 +564,21 @@ export function RustAgentPanel({
                 {item.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                setIcebreakerStudioOpen(true);
+                setMenuOpen(false);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                icebreakerStudioOpen
+                  ? 'bg-[#6338F6] text-white'
+                  : 'bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[#6338F6] dark:text-[#A5B4FC] hover:border-[#6338F6]'
+              }`}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>AI Icebreakers</span>
+            </button>
           </div>
 
           <div className="space-y-2">
@@ -566,12 +652,17 @@ export function RustAgentPanel({
               Open 3-Step Matchmaker →
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {[
               {
                 id: 'nest_matcher',
                 name: 'Nest Matchmaker',
                 desc: 'Ranks communities & local chapters',
+              },
+              {
+                id: 'ai_icebreakers',
+                name: 'AI Icebreakers',
+                desc: 'Generates warm conversation starters for Nests',
               },
               {
                 id: 'seeds_drafter',
@@ -610,9 +701,177 @@ export function RustAgentPanel({
         </div>
       )}
 
-      {/* Main Content Area: 3-Step Matchmaker OR Welcome Screen (Image 5) OR Chat Stream */}
+      {/* Main Content Area: AI Icebreakers Studio OR 3-Step Matchmaker OR Welcome Screen OR Chat Stream */}
       <div className="flex-1 overflow-y-auto px-5 py-6">
-        {mode === 'matcher' ? (
+        {icebreakerStudioOpen ? (
+          <div className="max-w-lg mx-auto space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EEF2FF] dark:bg-indigo-950 text-[#6338F6] dark:text-[#A5B4FC] text-xs font-bold">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>AI Icebreakers Studio</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setIcebreakerStudioOpen(false)}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              >
+                Back to Rust AI
+              </button>
+            </div>
+
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                Spark a friendly Nest conversation
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Pick a community, choose the vibe, and post an AI icebreaker directly into your Nest chat.
+              </p>
+            </div>
+
+            {/* Select Target Nest */}
+            <div className="space-y-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Choose Nest
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {nests.map((nest) => {
+                  const selected = selectedIcebreakerNest?.id === nest.id;
+                  return (
+                    <button
+                      key={nest.id}
+                      type="button"
+                      onClick={() => {
+                        setIcebreakerNestId(nest.id);
+                        setIcebreakerPostedNotice(null);
+                      }}
+                      className={`p-2.5 rounded-xl border flex items-center gap-2.5 text-left transition-all cursor-pointer ${
+                        selected
+                          ? 'border-[#6338F6] bg-[#F5F3FF] dark:bg-indigo-950/50'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-900 shrink-0">
+                        {nest.coverImage ? (
+                          <img
+                            src={nest.coverImage}
+                            alt={nest.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div
+                            className="w-full h-full flex items-center justify-center text-white text-[10px] font-bold"
+                            style={{ backgroundColor: nest.accentHex }}
+                          >
+                            {nest.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {nest.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Channel & Tone */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {(['general', 'local-conversation'] as const).map((ch) => (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => {
+                      setIcebreakerChannel(ch);
+                      setIcebreakerTone(ch === 'local-conversation' ? 'local' : 'warm');
+                      setIcebreakerPostedNotice(null);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+                      icebreakerChannel === ch
+                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    #{ch}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {([
+                  { id: 'warm', label: 'Warm' },
+                  { id: 'local', label: 'Local Meetup' },
+                  { id: 'showcase', label: 'Show & Tell' },
+                ] as const).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setIcebreakerTone(t.id);
+                      setIcebreakerPostedNotice(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                      icebreakerTone === t.id
+                        ? 'border-[#6338F6] bg-[#EEF2FF] dark:bg-indigo-950/60 text-[#6338F6] dark:text-[#A5B4FC]'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Generated Icebreaker Preview Card */}
+            <div className="p-4 rounded-2xl bg-[#F8FAFF] dark:bg-slate-950/70 border border-indigo-200/80 dark:border-indigo-900/60 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#6338F6] dark:text-[#A5B4FC]">
+                  Ready-to-Post AI Icebreaker
+                </span>
+                <button
+                  type="button"
+                  onClick={handleShuffleIcebreaker}
+                  className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#6338F6] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Shuffle</span>
+                </button>
+              </div>
+              <p className="text-[13.5px] text-slate-800 dark:text-slate-100 leading-relaxed">
+                {activeIcebreakerText}
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIcebreakerStudioOpen(false);
+                    void handleStarterPromptClick(
+                      `Write 3 fresh, friendly AI icebreakers for "${selectedIcebreakerNest?.name ?? 'my Nest'}" (#${icebreakerChannel}) with a ${icebreakerTone} tone.`
+                    );
+                  }}
+                  className="text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:underline cursor-pointer"
+                >
+                  Ask Rust to write 3 custom ideas →
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePostGeneratedIcebreaker}
+                  className="h-9 px-4 rounded-xl bg-[#6338F6] hover:bg-[#5228E4] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Post to Nest</span>
+                </button>
+              </div>
+              {icebreakerPostedNotice && (
+                <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  {icebreakerPostedNotice}
+                </p>
+              )}
+            </div>
+          </div>
+        ) : mode === 'matcher' ? (
           <div className="max-w-lg mx-auto space-y-4">
             {wizardStep !== 'results' ? (
               <>
@@ -841,18 +1100,37 @@ export function RustAgentPanel({
                         key={res.nestId}
                         className="p-3.5 rounded-2xl bg-[#FAFBFD] dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 text-sm">
-                            <span className="font-bold text-slate-900 dark:text-white truncate">
-                              {nest.name}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-full bg-[#EEF2FF] dark:bg-indigo-950/70 font-mono tabular-nums text-xs font-bold text-[#6338F6] dark:text-[#A5B4FC] shrink-0">
-                              {res.matchPercent}% match
-                            </span>
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-900 shrink-0 mt-0.5 ring-1 ring-slate-200/70 dark:ring-slate-700">
+                            {nest.coverImage ? (
+                              <img
+                                src={nest.coverImage}
+                                alt={nest.name}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div
+                                className="w-full h-full flex items-center justify-center text-white text-xs font-bold"
+                                style={{ backgroundColor: nest.accentHex }}
+                              >
+                                {nest.name.slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
                           </div>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                            {res.reason}
-                          </p>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 text-sm">
+                              <span className="font-bold text-slate-900 dark:text-white truncate">
+                                {nest.name}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-[#EEF2FF] dark:bg-indigo-950/70 font-mono tabular-nums text-xs font-bold text-[#6338F6] dark:text-[#A5B4FC] shrink-0">
+                                {res.matchPercent}% match
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                              {res.reason}
+                            </p>
+                          </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <button
@@ -932,6 +1210,36 @@ export function RustAgentPanel({
                     type="button"
                     onClick={() => void handleStarterPromptClick(promptText)}
                     className="w-full px-4 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-sky-400/60 hover:bg-sky-50/40 dark:hover:bg-sky-950/20 text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 shadow-2xs transition-all cursor-pointer"
+                  >
+                    {promptText}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* AI ICEBREAKERS Section */}
+            <div className="w-full mt-6 space-y-2.5">
+              <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+                  <Sparkles className="w-4 h-4 text-[#6338F6] dark:text-[#A5B4FC]" />
+                  <span>AI Icebreakers</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIcebreakerStudioOpen(true)}
+                  className="text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:underline cursor-pointer"
+                >
+                  Generate &amp; Post →
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {AI_ICEBREAKER_PROMPTS.map((promptText) => (
+                  <button
+                    key={promptText}
+                    type="button"
+                    onClick={() => void handleStarterPromptClick(promptText)}
+                    className="w-full px-4 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-[#6338F6]/50 hover:bg-[#FAF8FF] dark:hover:bg-indigo-950/30 text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 shadow-2xs transition-all cursor-pointer"
                   >
                     {promptText}
                   </button>

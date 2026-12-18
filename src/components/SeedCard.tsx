@@ -372,32 +372,36 @@ export function SeedCard({
           )}
         </div>
 
-        {/* Full-Bleed Edge-to-Edge Visual Media */}
-        <div className="w-full bg-slate-950 border-y border-slate-100 dark:border-slate-800/80">
-          {!imgFailed && seed.mediaImage ? (
-            <button
-              type="button"
-              onClick={() => setLightboxOpen(true)}
-              className="block w-full text-left group cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F39F6]"
-              aria-label={`Inspect image: ${seed.mediaCaption}`}
-            >
-              <div className="aspect-[16/9] w-full overflow-hidden">
-                <img
-                  src={seed.mediaImage}
-                  alt={seed.mediaCaption}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgFailed(true)}
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
-                />
+        {/* Full-Bleed Edge-to-Edge Visual Media (rendered when post includes an image) */}
+        {seed.mediaImage && (
+          <div className="w-full bg-slate-950 border-y border-slate-100 dark:border-slate-800/80">
+            {!imgFailed ? (
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                className="block w-full text-left group cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F39F6]"
+                aria-label={`Inspect image: ${seed.mediaCaption || seed.nestName}`}
+              >
+                <div className="aspect-[16/9] w-full overflow-hidden">
+                  <img
+                    src={seed.mediaImage}
+                    alt={seed.mediaCaption || seed.nestName}
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed(true)}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
+                  />
+                </div>
+              </button>
+            ) : (
+              <div className="aspect-[16/9] w-full bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-800 flex flex-col items-center justify-center p-6 text-center">
+                <span className="text-sm font-bold text-white">{seed.nestName}</span>
+                {seed.mediaCaption && (
+                  <span className="text-xs text-slate-300 mt-1">{seed.mediaCaption}</span>
+                )}
               </div>
-            </button>
-          ) : (
-            <div className="aspect-[16/9] w-full bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-800 flex flex-col items-center justify-center p-6 text-center">
-              <span className="text-sm font-bold text-white">{seed.nestName}</span>
-              <span className="text-xs text-slate-300 mt-1">{seed.mediaCaption}</span>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Engagement Summary Bar: Reactions Left · Total Comments Top-Centre · Reposts Right */}
         <div className="px-4 sm:px-5 py-2.5 grid grid-cols-3 items-center gap-2">
@@ -607,17 +611,28 @@ export function SeedCard({
                   currentUserName && comment.authorName === currentUserName;
                 return (
                   <div key={comment.id} className="flex items-start gap-2.5">
-                    <Avatar
-                      name={comment.authorName}
-                      src={comment.authorAvatar}
-                      size="xs"
-                      shape="circle"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => onClickAuthorProfile?.(comment.authorName)}
+                      aria-label={`View ${comment.authorName}'s profile`}
+                      className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6] cursor-pointer"
+                    >
+                      <Avatar
+                        name={comment.authorName}
+                        src={comment.authorAvatar}
+                        size="xs"
+                        shape="circle"
+                      />
+                    </button>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-1.5 text-xs flex-wrap">
-                        <span className="font-bold text-slate-900 dark:text-white">
+                        <button
+                          type="button"
+                          onClick={() => onClickAuthorProfile?.(comment.authorName)}
+                          className="font-bold text-slate-900 dark:text-white hover:text-[#4F39F6] dark:hover:text-[#818CF8] transition-colors cursor-pointer"
+                        >
                           {comment.authorName}
-                        </span>
+                        </button>
                         {isCreator && (
                           <span className="text-[11px] font-semibold text-[#5B43F6] dark:text-[#818CF8]">
                             · Creator

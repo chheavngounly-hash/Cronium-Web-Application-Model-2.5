@@ -9,10 +9,12 @@ import {
   INITIAL_SEEDS,
   PEER_PROFILES,
   PLAN_DEFINITIONS,
+  VERIFIED_COVER_BACKDROPS,
 } from './data/croniumData';
 import type {
   ChannelMessage,
   DirectMessageThread,
+  HomeOnboardingPrompts,
   NavSection,
   Nest,
   NotificationItem,
@@ -24,12 +26,14 @@ import type {
   SeedPost,
   UserProfile,
 } from './types/cronium';
-import { NEST_ICEBREAKER_SCRIPTS } from './data/channelConversations';
+import { getNestIcebreakers } from './data/channelConversations';
 import { CreateNestModal } from './components/CreateNestModal';
+import { HomeView } from './components/HomeView';
 import { NestsLeftSidebar } from './components/NestsLeftSidebar';
 import { NestsView } from './components/NestsView';
 import { NotificationsView } from './components/NotificationsView';
 import { ProfileView } from './components/ProfileView';
+import { RightDiscoverySidebar } from './components/RightDiscoverySidebar';
 import { RustAgentPanel } from './components/RustAgentPanel';
 import { SeedsView } from './components/SeedsView';
 import { Sidebar } from './components/Sidebar';
@@ -40,8 +44,15 @@ function formatNowTime(): string {
 }
 
 export default function App() {
-  const [activeSection, setActiveSection] = useState<NavSection>('nests');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [activeSection, setActiveSection] = useState<NavSection>('home');
+  const [homePrompts, setHomePrompts] = useState<HomeOnboardingPrompts>({
+    rightNow: '',
+    topics: '',
+    offlineFun: '',
+  });
+  const [hasCompletedHomeOnboarding, setHasCompletedHomeOnboarding] = useState(false);
+  const [homeJoinedIds, setHomeJoinedIds] = useState<string[]>([]);
+  const [bonusStarterSlots, setBonusStarterSlots] = useState(0);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -122,13 +133,12 @@ export default function App() {
     if (icebreakerChannelsTriggered[currentChannel.id]) return;
 
     const nextSlot = usedInNest + 1;
-    const scripts = NEST_ICEBREAKER_SCRIPTS[currentNest.id];
-    const isLocal = currentChannel.name === 'local-conversation';
-    const content = isLocal
-      ? scripts?.local ??
-        `Hey neighbors in ${currentNest.name}! Quick local check-in from Rust: Anyone hosting a casual coffee chat or weekend walk in your city this week?`
-      : scripts?.main ??
-        `Welcome to ${currentNest.name}! Quick warm-up from Rust: What is one helpful tip, favorite project, or everyday tool you would love to share with the group today?`;
+    const [promptOne, promptTwo] = getNestIcebreakers(
+      currentNest.id,
+      currentNest.name,
+      currentChannel.name
+    );
+    const content = `${promptOne}\n\n${promptTwo}`;
 
     setIcebreakersUsedByNest((prev) => ({
       ...prev,
@@ -212,11 +222,50 @@ export default function App() {
   })();
 
   const handleOpenUserProfile = useCallback(
-    (profileId: string) => {
-      setViewedProfileId(profileId);
+    (profileIdOrName: string) => {
+      const raw = profileIdOrName.trim();
+      if (!raw) return;
+      const lower = raw.toLowerCase();
+
+      if (raw === user.id || lower === user.name.toLowerCase()) {
+        setViewedProfileId(user.id);
+        setActiveSection('profile');
+        return;
+      }
+
+      if (PEER_PROFILES[raw]) {
+        setViewedProfileId(raw);
+        setActiveSection('profile');
+        return;
+      }
+
+      const matchedPeerByName = Object.values(PEER_PROFILES).find(
+        (p) => p.name.toLowerCase() === lower || p.name.toLowerCase().includes(lower)
+      );
+      if (matchedPeerByName) {
+        setViewedProfileId(matchedPeerByName.id);
+        setActiveSection('profile');
+        return;
+      }
+
+      const matchedMember = nests
+        .flatMap((n) => n.members)
+        .find(
+          (m) =>
+            m.id === raw ||
+            m.name.toLowerCase() === lower ||
+            m.name.toLowerCase().includes(lower)
+        );
+      if (matchedMember) {
+        setViewedProfileId(matchedMember.id);
+        setActiveSection('profile');
+        return;
+      }
+
+      setViewedProfileId(raw);
       setActiveSection('profile');
     },
-    []
+    [user.id, user.name, nests]
   );
 
   const handleSelectSection = useCallback(
@@ -518,11 +567,15 @@ export default function App() {
         }));
 
       const totalCount = 1 + invitedMembers.length;
+      const defaultCover =
+        VERIFIED_COVER_BACKDROPS[nests.length % VERIFIED_COVER_BACKDROPS.length]?.url ??
+        user.coverImage;
       const newNest: Nest = {
         id: nestId,
         name: payload.name,
         category: payload.category,
         description: payload.description,
+        coverImage: defaultCover,
         accentHex: payload.accentHex,
         activeMembers: Math.max(1, invitedMembers.filter((m) => m.active).length + 1),
         totalMembers: totalCount,
@@ -952,7 +1005,9 @@ export default function App() {
             audience: 'anyone',
             content: `${commentary}\n\nReposting ${target.authorName}: “${target.content}”`,
             mediaImage: target.mediaImage,
-            mediaCaption: `Shared from ${target.authorName} · ${target.mediaCaption}`,
+            mediaCaption: target.mediaCaption
+              ? `Shared from ${target.authorName} · ${target.mediaCaption}`
+              : undefined,
             tags: target.tags,
             reactions: { like: 1, brilliant: 0, insightful: 0, celebrate: 0 },
             userReaction: 'like',
@@ -1225,6 +1280,71 @@ export default function App() {
     [handleRustSendMessage]
   );
 
+  const handlePostIcebreakerToNest = useCallback(
+    (nestId: string, channelName: string, content: string) => {
+      const targetNest = nests.find((n) => n.id === nestId) ?? nests[0];
+      if (!targetNest) return;
+      const targetChannel =
+        targetNest.channels.find((c) => c.name === channelName) ?? targetNest.channels[0];
+      if (!targetChannel) return;
+
+      setMessagesByChannel((prev) => ({
+        ...prev,
+        [targetChannel.id]: [
+          ...(prev[targetChannel.id] ?? []),
+          {
+            id: `icebreaker_rust_${Date.now()}`,
+            channelId: targetChannel.id,
+            authorId: 'rust_ai',
+            authorName: 'Rust AI',
+            authorRole: 'Community Host',
+            content,
+            timestamp: formatNowTime(),
+            isIcebreaker: true,
+            reactions: [{ emoji: '✨', count: 1 }],
+          },
+        ],
+      }));
+      setActiveNestId(targetNest.id);
+      setActiveChannelId(targetChannel.id);
+      setActiveDmId(null);
+      setEventsViewOpen(false);
+      setActiveSection('nests');
+    },
+    [nests]
+  );
+
+  const handleToggleJoinFromHome = useCallback((nestId: string) => {
+    setHomeJoinedIds((prev) => {
+      const exists = prev.includes(nestId);
+      if (exists) {
+        return prev.filter((id) => id !== nestId);
+      }
+      return [...prev, nestId];
+    });
+    setNests((prev) =>
+      prev.map((n) => {
+        if (n.id !== nestId) return n;
+        const alreadyInHome = homeJoinedIds.includes(nestId);
+        if (alreadyInHome) {
+          return { ...n, joined: false, totalMembers: Math.max(1, n.totalMembers - 1) };
+        }
+        return n.joined ? n : { ...n, joined: true, totalMembers: n.totalMembers + 1 };
+      })
+    );
+  }, [homeJoinedIds]);
+
+  const handleAskCroniumAI = useCallback(
+    (prefillPrompt?: string) => {
+      setRustMode('matcher');
+      setActiveSection('rust');
+      if (prefillPrompt && prefillPrompt.trim()) {
+        void handleRustSendMessage(prefillPrompt, 'matcher');
+      }
+    },
+    [handleRustSendMessage]
+  );
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F8FF] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* LinkedIn-Style Top Feature Navigation Bar */}
@@ -1242,18 +1362,21 @@ export default function App() {
       />
 
       {/* Unified Aligned Body Shell: Left sidebar vertically aligned with Cronium logo */}
-      <div className="flex-1 w-full max-w-[1260px] mx-auto px-4 sm:px-6 py-5 flex items-start gap-6">
-        {activeSection === 'profile' ? (
+      <div
+        className={`flex-1 w-full ${
+          activeSection === 'nests' ? 'max-w-[1380px]' : 'max-w-[1260px]'
+        } mx-auto px-4 sm:px-6 py-5 flex items-start gap-6`}
+      >
+        {activeSection === 'profile' || activeSection === 'home' ? (
           <Sidebar
             activeSection={activeSection}
             onSelectSection={handleSelectSection}
             nests={nests}
             activeNestId={activeNestId}
             onSelectNest={handleOpenNest}
-            onOpenCreateNest={() => setCreateNestOpen(true)}
+            onOpenEvents={handleToggleEventsFromSidebar}
+            onOpenRustMatcher={handleOpenRustMatcher}
             user={user}
-            collapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
             mobileOpen={mobileDrawerOpen}
             onCloseMobile={() => setMobileDrawerOpen(false)}
           />
@@ -1274,11 +1397,36 @@ export default function App() {
             onToggleJoinNest={handleToggleJoinNest}
             onOpenCreateNest={() => setCreateNestOpen(true)}
             onOpenRustMatcher={handleOpenRustMatcher}
+            onOpenUserProfile={handleOpenUserProfile}
           />
         )}
 
         {/* Active Section Viewport */}
         <main className="flex-1 min-w-0 w-full">
+          {activeSection === 'home' && (
+            <HomeView
+              user={user}
+              nests={nests}
+              prompts={homePrompts}
+              hasCompletedOnboarding={hasCompletedHomeOnboarding}
+              homeJoinedIds={homeJoinedIds}
+              bonusStarterSlots={bonusStarterSlots}
+              unreadNotificationsCount={unreadNotificationsCount}
+              onUpdatePrompts={setHomePrompts}
+              onCompleteOnboarding={(finalPrompts) => {
+                setHomePrompts(finalPrompts);
+                setHasCompletedHomeOnboarding(true);
+              }}
+              onResetOnboarding={() => setHasCompletedHomeOnboarding(false)}
+              onToggleJoinMatchedNest={handleToggleJoinFromHome}
+              onClaimStarterBonusSlot={() => setBonusStarterSlots((s) => s + 1)}
+              onSwitchPlan={handleSwitchPlan}
+              onOpenNest={handleOpenNest}
+              onAskCroniumAI={handleAskCroniumAI}
+              onOpenNotifications={() => setActiveSection('notifications')}
+            />
+          )}
+
           {activeSection === 'seeds' && (
             <SeedsView
               seeds={seeds}
@@ -1310,38 +1458,50 @@ export default function App() {
           )}
 
           {activeSection === 'nests' && (
-            <NestsView
-              nests={nests}
-              activeNestId={activeNestId}
-              activeChannelId={activeChannelId}
-              messagesByChannel={messagesByChannel}
-              directMessages={directMessages}
-              activeDmId={activeDmId}
-              eventsViewOpen={eventsViewOpen}
-              icebreakersUsedForNest={icebreakersUsedByNest[activeNestId] ?? 0}
-              followedAuthorIds={followedAuthorIds}
-              user={user}
-              onSelectNest={(nestId) => handleOpenNest(nestId)}
-              onSelectChannel={handleSelectChannel}
-              onSelectDm={setActiveDmId}
-              onCloseEventsView={() => setEventsViewOpen(false)}
-              onSendDm={handleSendDm}
-              onStartDmWithPeer={handleStartDmWithPeer}
-              onToggleJoinNest={handleToggleJoinNest}
-              onToggleFollowAuthor={handleToggleFollowAuthor}
-              onSendChannelMessage={handleSendChannelMessage}
-              onToggleChannelReaction={handleToggleChannelReaction}
-              onUpdateNest={handleUpdateNest}
-              onInviteMemberToNest={handleInviteMemberToNest}
-              onCreateSubNest={handleCreateSubNest}
-              onOpenRustMatcher={handleOpenRustMatcher}
-              onAskRustAboutNest={handleAskRustAboutNest}
-              onOpenUserProfile={handleOpenUserProfile}
-            />
+            <div className="w-full flex flex-col xl:flex-row items-start gap-5">
+              <NestsView
+                nests={nests}
+                activeNestId={activeNestId}
+                activeChannelId={activeChannelId}
+                messagesByChannel={messagesByChannel}
+                directMessages={directMessages}
+                activeDmId={activeDmId}
+                eventsViewOpen={eventsViewOpen}
+                icebreakersUsedForNest={icebreakersUsedByNest[activeNestId] ?? 0}
+                followedAuthorIds={followedAuthorIds}
+                user={user}
+                onSelectNest={(nestId) => handleOpenNest(nestId)}
+                onSelectChannel={handleSelectChannel}
+                onSelectDm={setActiveDmId}
+                onCloseEventsView={() => setEventsViewOpen(false)}
+                onSendDm={handleSendDm}
+                onStartDmWithPeer={handleStartDmWithPeer}
+                onToggleJoinNest={handleToggleJoinNest}
+                onToggleFollowAuthor={handleToggleFollowAuthor}
+                onSendChannelMessage={handleSendChannelMessage}
+                onToggleChannelReaction={handleToggleChannelReaction}
+                onUpdateNest={handleUpdateNest}
+                onInviteMemberToNest={handleInviteMemberToNest}
+                onCreateSubNest={handleCreateSubNest}
+                onOpenRustMatcher={handleOpenRustMatcher}
+                onAskRustAboutNest={handleAskRustAboutNest}
+                onOpenUserProfile={handleOpenUserProfile}
+              />
+
+              <RightDiscoverySidebar
+                nests={nests}
+                onToggleJoinNest={handleToggleJoinNest}
+                onOpenNest={(nestId) => handleOpenNest(nestId)}
+                onTuneMatches={handleOpenRustMatcher}
+                onOpenEvents={handleToggleEventsFromSidebar}
+                onOpenUserProfile={handleOpenUserProfile}
+                onStartDmWithPeer={handleStartDmWithPeer}
+              />
+            </div>
           )}
 
           {activeSection === 'rust' && (
-            <div className="view-enter w-full max-w-[660px]">
+            <div className="view-enter w-full">
               <RustAgentPanel
                 userName={user.name}
                 messages={rustMessages}
@@ -1355,6 +1515,7 @@ export default function App() {
                 seeds={seeds}
                 onJoinNest={handleToggleJoinNest}
                 onOpenNest={handleOpenNest}
+                onPostIcebreakerToNest={handlePostIcebreakerToNest}
                 onBack={() => setActiveSection('nests')}
               />
             </div>
@@ -1368,6 +1529,7 @@ export default function App() {
               onToggleRead={handleToggleNotificationRead}
               onDismiss={handleDismissNotification}
               onNavigateNotification={handleNavigateNotification}
+              onOpenUserProfile={handleOpenUserProfile}
             />
           )}
 

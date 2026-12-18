@@ -19,7 +19,6 @@ import {
   FileText,
   Gift,
   Handshake,
-  Layers,
   Link2,
   Loader2,
   MapPin,
@@ -64,6 +63,8 @@ import {
   ProfileCoverBackgroundModal,
   ProfilePhotoFramesModal,
 } from './ProfileMediaModals';
+import { MutualFriendsCard } from './MutualFriendsCard';
+import { ProfileInsightsModal } from './ProfileInsightsModal';
 import { SeedCard } from './SeedCard';
 
 interface ProfileViewProps {
@@ -304,7 +305,6 @@ export function ProfileView({
   const [editBio, setEditBio] = useState(user.bio);
 
   const [insightsRange, setInsightsRange] = useState<'7d' | '30d'>('30d');
-  const [visitorsOpen, setVisitorsOpen] = useState(true);
   const [boostPanelOpen, setBoostPanelOpen] = useState(false);
   const [earnNestsOpen, setEarnNestsOpen] = useState(false);
   const [editingLinks, setEditingLinks] = useState(false);
@@ -327,6 +327,7 @@ export function ProfileView({
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [photoFramesModalOpen, setPhotoFramesModalOpen] = useState(false);
   const [coverBackgroundModalOpen, setCoverBackgroundModalOpen] = useState(false);
+  const [insightsModalOpen, setInsightsModalOpen] = useState(false);
 
   // AI Bio Synthesis
   const [synthesizingBio, setSynthesizingBio] = useState(false);
@@ -335,7 +336,7 @@ export function ProfileView({
   // Add Link
   const [newLinkLabel, setNewLinkLabel] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
-  const [newLinkPlatform, setNewLinkPlatform] = useState('Website');
+  const [newLinkPlatform, setNewLinkPlatform] = useState('LinkedIn');
 
   // Add Achievement
   const [newAchTitle, setNewAchTitle] = useState('');
@@ -1132,13 +1133,12 @@ export function ProfileView({
                 >
                   <option value="LinkedIn">LinkedIn</option>
                   <option value="GitHub">GitHub</option>
-                  <option value="Website">Website</option>
                 </select>
                 <input
                   type="text"
                   value={newLinkLabel}
                   onChange={(e) => setNewLinkLabel(e.target.value)}
-                  placeholder="Label (e.g. Personal Website)"
+                  placeholder="Label (e.g. GitHub Profile)"
                   className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white flex-1 min-w-[120px]"
                 />
                 <input
@@ -1379,16 +1379,29 @@ export function ProfileView({
         <aside className="xl:col-span-5 xl:sticky xl:top-20 space-y-4 min-w-0">
           {/* Profile Insights Card */}
           {isOwnProfile && (
-            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
+            <section
+              onClick={() => setInsightsModalOpen(true)}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#633BF5]/45 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs transition-colors cursor-pointer"
+            >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Eye className="w-[18px] h-[18px] text-slate-500 dark:text-slate-400" />
-                  <h2 className="text-[14.5px] font-bold text-slate-900 dark:text-white">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setInsightsModalOpen(true);
+                  }}
+                  className="flex items-center gap-2 text-left group cursor-pointer"
+                >
+                  <Eye className="w-[18px] h-[18px] text-slate-500 dark:text-slate-400 group-hover:text-[#633BF5]" />
+                  <h2 className="text-[14.5px] font-bold text-slate-900 dark:text-white group-hover:text-[#633BF5] transition-colors">
                     Profile Insights
                   </h2>
-                </div>
+                </button>
 
-                <div className="flex items-center p-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex items-center p-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700"
+                >
                   {(['7d', '30d'] as const).map((range) => (
                     <button
                       key={range}
@@ -1466,7 +1479,10 @@ export function ProfileView({
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => setVisitorsOpen((o) => !o)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setInsightsModalOpen(true);
+                  }}
                   className="flex items-center gap-2 text-left cursor-pointer group min-w-0"
                 >
                   <div className="flex items-center -space-x-2 shrink-0">
@@ -1482,15 +1498,15 @@ export function ProfileView({
                     ))}
                   </div>
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 group-hover:text-[#4F39F6] truncate">
-                    +{user.recentVisitors.length + 10} peers viewed
+                    +{user.recentVisitors.length + 14} peers viewed
                   </span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setPlansModalTab('plans');
-                    setPlansModalOpen(true);
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setInsightsModalOpen(true);
                   }}
                   className="text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:underline inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
                 >
@@ -1498,49 +1514,6 @@ export function ProfileView({
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
-
-              {visitorsOpen && user.recentVisitors.length > 0 && (
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                  <div className="text-xs font-bold text-slate-900 dark:text-white">
-                    Recent Visitors
-                  </div>
-                  <div className="space-y-1.5">
-                    {user.recentVisitors.map((v) => {
-                      const visitorProfileId = v.name.includes('Elena')
-                        ? 'u_elena'
-                        : v.name.includes('Hiroshi')
-                          ? 'u_hiroshi'
-                          : v.name.includes('Benoit')
-                            ? 'u_benoit'
-                            : v.name.includes('Chloe')
-                              ? 'u_chloe'
-                              : null;
-                      return (
-                        <button
-                          key={v.id}
-                          type="button"
-                          onClick={() => visitorProfileId && onOpenUserProfile(visitorProfileId)}
-                          className={`w-full p-2 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-center gap-2.5 text-left transition-colors ${
-                            visitorProfileId
-                              ? 'hover:border-[#4F39F6] cursor-pointer'
-                              : 'cursor-default'
-                          }`}
-                        >
-                          <Avatar name={v.name} src={v.avatar} size="sm" shape="circle" />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                              {v.name}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                              {v.role} · {v.visitedAt}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
 
               {boostPanelOpen && (
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
@@ -2009,83 +1982,14 @@ export function ProfileView({
             </section>
           )}
 
-          {/* Communities & Core Expertise Sidebar Card */}
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[14px] font-bold text-slate-900 dark:text-white inline-flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                  <span>Communities</span>
-                </span>
-                <span className="font-mono tabular-nums text-xs text-slate-400">
-                  {communitiesDisplayCount}
-                </span>
-              </div>
-
-              {!isOwnProfile && user.hideCommunitiesOnProfile ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Communities are kept private on this profile.
-                </p>
-              ) : joinedNests.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  No active communities listed yet.
-                </p>
-              ) : (
-                <div className="space-y-1.5">
-                  {joinedNests.map((nest) => (
-                    <button
-                      key={nest.id}
-                      type="button"
-                      onClick={() => onOpenNest(nest.id)}
-                      className="w-full p-2 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 hover:border-[#4F39F6] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className="w-7 h-7 rounded-lg text-[10px] font-bold text-white flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: nest.accentHex }}
-                        >
-                          {nest.name
-                            .split(' ')
-                            .slice(0, 2)
-                            .map((w) => w[0])
-                            .join('')}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-xs font-bold text-slate-900 dark:text-white truncate">
-                            {nest.name}
-                          </span>
-                          <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                            {nest.category}
-                          </span>
-                        </span>
-                      </span>
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {user.skills.length > 0 && (
-              <div className="pt-3.5 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">
-                  Core Expertise
-                </div>
-                <div className="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1 leading-relaxed">
-                  {user.skills.map((skill, idx) => (
-                    <span key={skill} className="inline-flex items-center gap-2">
-                      <span>{skill}</span>
-                      {idx < user.skills.length - 1 && (
-                        <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                          ·
-                        </span>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </section>
+          {/* Mutual Friends & Core Expertise Sidebar Card (replaces Communities) */}
+          <MutualFriendsCard
+            profile={user}
+            isOwnProfile={isOwnProfile}
+            nests={nests}
+            skills={user.skills}
+            onOpenUserProfile={onOpenUserProfile}
+          />
         </aside>
       </div>
 
@@ -2244,6 +2148,19 @@ export function ProfileView({
         onSelectCover={(newCoverUrl) => {
           setCoverFailed(false);
           onUpdateProfile({ coverImage: newCoverUrl });
+        }}
+      />
+
+      <ProfileInsightsModal
+        open={insightsModalOpen}
+        onClose={() => setInsightsModalOpen(false)}
+        user={user}
+        followedAuthorIds={followedAuthorIds}
+        onToggleFollow={onToggleFollowAuthor}
+        onOpenUserProfile={onOpenUserProfile}
+        onOpenPlansModal={() => {
+          setPlansModalTab('plans');
+          setPlansModalOpen(true);
         }}
       />
     </div>
