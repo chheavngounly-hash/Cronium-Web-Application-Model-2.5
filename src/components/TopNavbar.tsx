@@ -79,14 +79,14 @@ export function TopNavbar({
             </span>
           </button>
 
-          <div className="relative hidden md:block w-44 lg:w-48 xl:w-52">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative hidden md:block w-48 lg:w-52 xl:w-56">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search Nests, Seeds, people..."
-              className="w-full h-9 pl-9 pr-8 rounded-xl bg-[#F5F8FF] dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F39F6]/25 focus:border-[#4F39F6] transition-all"
+              placeholder="Search Nests, people, or topics..."
+              className="w-full h-10 pl-10 pr-8 rounded-full bg-[#F2F3F7] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6338F6]/20 focus:border-[#6338F6] transition-all"
             />
             {searchQuery && (
               <button
@@ -172,14 +172,14 @@ export function TopNavbar({
           </button>
         </nav>
 
-        {/* Right Zone: Outlined Theme Toggle + Primary Action */}
+        {/* Right Zone: Soft Circular Toggle + Vibrant Rounded-Full Primary Pill */}
         <div className="flex items-center gap-2.5 shrink-0 lg:justify-self-end">
           <button
             type="button"
             onClick={onToggleDarkMode}
             aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
             title={darkMode ? 'Light theme' : 'Dark theme'}
-            className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs flex items-center justify-center text-slate-600 hover:text-slate-900 hover:border-slate-300 hover:bg-slate-50 dark:text-slate-300 dark:hover:text-white dark:hover:border-slate-600 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 rounded-full bg-[#F2F3F7] hover:bg-slate-200/80 dark:bg-slate-800/90 dark:hover:bg-slate-800 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer shrink-0"
           >
             {darkMode ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
           </button>
@@ -187,7 +187,7 @@ export function TopNavbar({
           <button
             type="button"
             onClick={onOpenCreateNest}
-            className="h-9 px-3.5 rounded-xl bg-[#4F39F6] hover:bg-[#432DD7] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-2xs"
+            className="h-10 px-4 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#5B3CF5] hover:brightness-105 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_6px_16px_rgba(91,60,245,0.28)] transition-all active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span className="hidden sm:inline">New Nest</span>

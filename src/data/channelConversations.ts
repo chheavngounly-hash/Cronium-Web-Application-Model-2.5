@@ -17,98 +17,116 @@ interface RawChatLine {
 export const NEST_ICEBREAKER_SCRIPTS: Record<
   string,
   {
-    main: [string, string];
-    local: [string, string];
+    main: [string, string, string];
+    local: [string, string, string];
   }
 > = {
   oss_systems: {
     main: [
-      "Always fun hearing what makes everyone's week run smoother — what's one simple tool, shortcut, or checklist that saved you time lately?",
-      "We love celebrating everyday wins here, big or small. What is something you built, fixed, or untangled this week that made you smile?",
+      "What's one tiny tool or shortcut that saved your week? 🛠️",
+      "Small wins keep momentum alive — drop something you fixed or shipped lately!",
+      "Always fun seeing new setups here. Which simple habit makes your daily work feel calmer? ✨",
     ],
     local: [
-      "Nothing beats stepping away from your desk for a fresh burst of focus! What's your favorite coffee shop, sunny park bench, or cozy library corner in town?",
-      "Weekend plans are always better with friendly faces around. Is anyone hosting a casual coffee catch-up or neighborhood coworking morning near you?",
+      "Hey neighbors! Anyone nearby up for a local meetup? 👋",
+      "Nothing beats a change of scenery — what's your go-to coffee shop or sunny park bench in town? ☕",
+      "Drop your city below so folks around the corner can plan a casual weekend coworking morning!",
     ],
   },
   comm_ml: {
     main: [
-      "It's amazing how creative everyday AI habits can get — what's the most unexpectedly helpful way you used an AI tool this week?",
-      "Fresh ideas often spark from a single curiosity. If you could build one calm, genuinely helpful side project this month, what would it do?",
+      "What's the most unexpectedly helpful way you used an AI tool this week? ✨",
+      "Fresh ideas start small — share one creative project or sketch you're excited to try next!",
+      "Curious what's inspiring everyone today. Which app or workflow genuinely made your life easier lately? 💡",
     ],
     local: [
-      "Good conversations happen best offline over a warm drink! Anyone visiting a design talk, gallery, or sketchbook meetup in your city this weekend?",
-      "We have creative neighbors spread across so many cities here. Drop your city and favorite local hangout spot so nearby members can say hi!",
+      "Hey neighbors! Anyone nearby up for a local coffee & sketch meetup? 👋",
+      "Good talks happen best offline — any fun design exhibits or talks happening in your city this weekend? 🎨",
+      "Share your city and favorite local hangout spot so nearby creators can say hi!",
     ],
   },
   comm_cyber: {
     main: [
-      "Online safety feels so much easier when we share simple tips — what's one everyday privacy habit you recently passed along to a friend or family member?",
-      "Clear explanations beat complicated jargon every single time. What digital safety topic do you wish more people talked about in plain English?",
+      "What's one easy digital safety habit you shared with a friend or family member lately? 🔒",
+      "Clear everyday tips beat complicated jargon — drop a simple privacy win everyone should know!",
+      "Always great welcoming new faces here. What online safety topic would you love explained in plain English? ✨",
     ],
     local: [
-      "Local communities thrive when neighbors look out for one another. Have you spotted any friendly library workshops or tech help mornings around town?",
-      "Always nice to put real faces to usernames! Anyone up for a relaxed neighborhood coffee chat or weekend walk in your area this week?",
+      "Hey neighbors! Anyone nearby up for a casual neighborhood coffee chat? 👋",
+      "Have you spotted any friendly library workshops or local tech mornings around town this week? ☕",
+      "Drop your city below if you'd enjoy a relaxed weekend walk-and-talk with fellow members!",
     ],
   },
   comm_robotics: {
     main: [
-      "Every maker starts somewhere memorable — what was the very first hands-on gadget or cardboard prototype you ever put together?",
-      "Tinkering is half the joy of building things that move! What's one playful robotics or hardware idea currently sitting in your notebook?",
+      "What was the very first hands-on gadget or cardboard prototype you ever built? 🤖",
+      "Tinkering is half the joy here — share one playful hardware idea sitting in your notebook!",
+      "Love seeing weekend builds come to life. What part of your current project are you most proud of? ✨",
     ],
     local: [
-      "Clear night skies and open workbenches bring out the best conversations. Where do you like to stargaze, test drones, or tinker near your city?",
-      "Local makerspaces are always more fun with a buddy! Anyone planning a weekend workshop visit or casual hardware show-and-tell nearby?",
+      "Hey neighbors! Anyone nearby up for a local makerspace visit or meetup? 👋",
+      "Clear night skies bring out the best chats — where do you like to stargaze or test gear near your city? 🌌",
+      "Drop your city below if you want a buddy for a casual weekend workshop or hardware show-and-tell!",
     ],
   },
   comm_startups: {
     main: [
-      "Early momentum usually starts with one honest conversation — what is the tiny experiment or MVP you're most excited to test this week?",
-      "Founders learn fastest from each other's real stories. What's one piece of advice you'd give someone launching their very first product?",
+      "What tiny experiment or MVP are you most excited to test this week? 🚀",
+      "Early momentum starts with one honest chat — tell us what you're building in one friendly sentence!",
+      "Founders learn fastest together. What's one helpful lesson you'd share with someone launching their first idea? 💡",
     ],
     local: [
-      "Building feels way less lonely when you grab coffee with fellow builders! Anyone hosting a casual founder walk or demo night in your city soon?",
-      "Great co-founders often meet over simple neighborhood chats. Where do you like to meet up locally to brainstorm new ideas?",
+      "Hey neighbors! Anyone nearby up for a local meetup? 👋",
+      "Building feels way less lonely over coffee — anyone planning a casual founder walk or demo night nearby? ☕",
+      "Drop your city and favorite brainstorming café so nearby builders can connect this week!",
     ],
   },
   comm_trailblazers: {
     main: [
-      "Fresh air has a funny way of clearing the mind — what's the most memorable trail, sunrise view, or outdoor walk you've taken recently?",
-      "Every hiker has one small item they never leave home without! What's the favorite snack or piece of gear always tucked in your daypack?",
+      "What's the most memorable trail or sunrise walk you've taken recently? 🥾",
+      "Fresh air always sparks great stories — tell us one snack or item you never leave out of your daypack!",
+      "Planning our next adventures together. Which scenic spot is at the very top of your bucket list right now? 🌲",
     ],
     local: [
-      "Morning trails are even better when you share the climb with friendly company. What's a great local loop or park walk near you for this weekend?",
-      "Post-hike coffee and pastries are practically a tradition here! Which neighborhood trailhead and bakery combo would you recommend to newcomers?",
+      "Hey neighbors! Anyone nearby up for a local morning walk or hike? 👋",
+      "Post-hike coffee and pastries are practically a tradition — what's your favorite local trailhead and bakery combo? ☕",
+      "Share your city below if you'd like friendly company for an easy weekend park loop!",
     ],
   },
   comm_creatives: {
     main: [
-      "Inspiration tends to show up in the smallest everyday details — what book, film, poster, or color palette caught your eye this week?",
-      "Half-finished sketches often lead to the coolest breakthroughs. What creative piece are you currently noodling on that you'd love gentle feedback on?",
+      "What book, film, poster, or color palette caught your eye this week? 🎨",
+      "Half-finished sketches often turn into favorites — share something you're noodling on for gentle feedback!",
+      "Inspiration hides in everyday moments. What small detail made you pause and smile today? ✨",
     ],
     local: [
-      "Local art walks and indie bookstores are goldmines for creative energy! What's your favorite neighborhood spot to wander when you need fresh inspiration?",
-      "Creating side-by-side makes everything more fun. Anyone up for a casual weekend café sketching or photo-walk session in your city?",
+      "Hey neighbors! Anyone nearby up for a local café sketching or photo walk? 👋",
+      "Indie bookstores and local galleries are goldmines — where do you wander when you need fresh creative energy? ☕",
+      "Drop your city below if you want to join a laid-back weekend art hangout nearby!",
     ],
   },
   comm_music: {
     main: [
-      "A single great track can flip the mood of a whole afternoon — what song or album has been on repeat for you lately?",
-      "Jamming and learning new sounds keeps life lively! What instrument, beat, or melody have you been experimenting with this week?",
+      "What song or album has been on repeat for you all week? 🎵",
+      "A great track flips the whole afternoon — drop a recommendation everyone should queue up today!",
+      "Always fun hearing what people are practicing. What instrument, melody, or beat are you playing with lately? 🎸",
     ],
     local: [
-      "Live acoustic sets and cozy vinyl cafes hit differently in person. What's your favorite local listening spot or open-mic night around town?",
-      "Nothing beats trading playlists or strumming together in the park! Anyone up for a relaxed neighborhood listening session or jam this weekend?",
+      "Hey neighbors! Anyone nearby up for a local listening session or jam? 👋",
+      "Live acoustic sets hit differently in person — what's your favorite cozy vinyl café or open-mic night around town? ☕",
+      "Share your city below if you'd love to trade playlists or strum together in the park this weekend!",
     ],
   },
   comm_physics: {
     main: [
-      "Curiosity starts with asking the simplest questions — what fascinating science fact or everyday phenomenon made you pause and smile recently?",
-      "The best explanations turn big mysteries into vivid stories. What topic in space, nature, or physics could you happily chat about for hours?",
+      "What fascinating science fact or everyday mystery made you smile recently? 🔭",
+      "Big questions start simple — drop one space or nature topic you could happily chat about for hours!",
+      "Love turning tricky ideas into clear stories. What's the coolest thing you learned this month? ✨",
     ],
     local: [
-      "Planetariums, science museums, and evening sky-watches are always better with curious friends! Any fun local exhibits or talks coming up near you?",
-      "Sometimes the best deep conversations happen over tea at a quiet café. Share your city if you'd enjoy a casual local science book or coffee chat!",
+      "Hey neighbors! Anyone nearby up for a local museum visit or coffee chat? 👋",
+      "Evening sky-watches are always better with curious friends — any fun exhibits or talks coming up near you? 🌌",
+      "Drop your city below if you'd enjoy a relaxed weekend science book or tea meetup!",
     ],
   },
 };
@@ -117,21 +135,31 @@ export function getNestIcebreakers(
   nestId: string,
   nestName: string,
   channelName: string
-): [string, string] {
+): [string, string, string] {
   const scripts = NEST_ICEBREAKER_SCRIPTS[nestId];
   const isLocal = channelName === 'local-conversation';
-  if (scripts) {
+  if (scripts && (channelName === 'general' || isLocal)) {
     return isLocal ? scripts.local : scripts.main;
   }
   if (isLocal) {
     return [
-      `Great conversations feel even warmer in person! What's your favorite cozy café, park walk, or local hangout spot in your city?`,
-      `Neighbors in ${nestName} love meeting up casually — is anyone planning a weekend coffee chat or neighborhood meetup near you?`,
+      "Hey neighbors! Anyone nearby up for a local meetup? 👋",
+      "Nothing beats good conversation over a warm drink — what's your favorite neighborhood café or park walk? ☕",
+      `Drop your city below so nearby members in ${nestName} can plan a casual weekend catch-up!`,
+    ];
+  }
+  if (channelName !== 'general') {
+    const readableTopic = channelName.replace(/-/g, ' ');
+    return [
+      `Hey everyone! What's on your mind around ${readableTopic} today? 👋`,
+      `Always helpful swapping notes here — share one quick tip, link, or question to kick things off!`,
+      `Curious how folks are tackling ${readableTopic} this week. Anyone want to brainstorm together? ✨`,
     ];
   }
   return [
-    `Welcome to ${nestName}! Always fun learning what brings everyone here — what's one project, curiosity, or everyday win on your mind this week?`,
-    `Friendly check-in from Rust: What is one helpful tip, resource, or favorite story you'd love to share with newcomers today?`,
+    `Hey everyone! What's one project, curiosity, or everyday win on your mind this week? 👋`,
+    `Always fun welcoming new faces to ${nestName} — feel free to drop a quick hello below!`,
+    `What's one helpful tip or favorite story you'd love to share with the group today? ✨`,
   ];
 }
 

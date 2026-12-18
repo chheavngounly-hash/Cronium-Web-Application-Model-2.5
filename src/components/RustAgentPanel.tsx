@@ -3,23 +3,27 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Calendar,
   Check,
+  ChevronRight,
   Clock,
   Compass,
   Copy,
+  Info,
   Lightbulb,
   Loader2,
-  Menu,
+  MoreHorizontal,
   Paperclip,
   Plus,
-  Puzzle,
   RefreshCw,
   RotateCcw,
   Send,
   Sparkles,
   Square,
   Trash2,
+  Users,
   X,
+  Zap,
 } from 'lucide-react';
 import type {
   Nest,
@@ -55,20 +59,28 @@ interface PromptHistoryEntry {
   timestamp: string;
 }
 
-const ABOUT_CRONIUM_PROMPTS = [
-  'Which Nests best fit my current goals and interests?',
-  'How do Nests, Seeds, and live events work on Cronium?',
-];
-
-const BEYOND_APP_PROMPTS = [
-  "What's trending in AI and tech this week?",
-  'Help me brainstorm a creative weekend plan',
-];
-
-const AI_ICEBREAKER_PROMPTS = [
-  'Draft a warm AI icebreaker for my Nest’s #general channel that invites everyone to share a small win',
-  'Suggest a friendly weekend coffee or walk-and-talk icebreaker for #local-conversation',
-];
+const TRY_ASKING_CARDS = [
+  {
+    id: 'fit_nests',
+    icon: Users,
+    text: 'Which Nests best fit my current goals and interests?',
+  },
+  {
+    id: 'join_events',
+    icon: Calendar,
+    text: 'How do I join upcoming events on Cronium?',
+  },
+  {
+    id: 'trending',
+    icon: Compass,
+    text: "What's trending in the community?",
+  },
+  {
+    id: 'new_nests',
+    icon: Lightbulb,
+    text: 'What are some new Nests?',
+  },
+] as const;
 
 const ICEBREAKER_TEMPLATES: Record<'warm' | 'local' | 'showcase', string[]> = {
   warm: [
@@ -159,23 +171,197 @@ function computeLocalFallbackMatches(prompt: string, nests: Nest[]): RustNestMat
   return scored.sort((a, b) => b.matchPercent - a.matchPercent).slice(0, 3);
 }
 
-/** Crisp glowing blue-violet Sparkle Orb matching the reference */
+/** Crisp glowing purple Sparkle Orb matching the header */
 function RustOrbIcon({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   const dim =
-    size === 'lg' ? 'w-16 h-16' : size === 'sm' ? 'w-9 h-9' : 'w-11 h-11';
+    size === 'lg' ? 'w-16 h-16' : size === 'sm' ? 'w-10 h-10' : 'w-11 h-11';
   const iconDim =
-    size === 'lg' ? 'w-8 h-8' : size === 'sm' ? 'w-4.5 h-4.5' : 'w-5.5 h-5.5';
+    size === 'lg' ? 'w-8 h-8' : size === 'sm' ? 'w-5 h-5' : 'w-5.5 h-5.5';
   const shadow =
     size === 'lg'
       ? 'shadow-[0_10px_32px_rgba(99,56,246,0.38)]'
-      : 'shadow-[0_4px_14px_rgba(99,56,246,0.3)]';
+      : 'shadow-[0_6px_18px_rgba(99,56,246,0.3)]';
 
   return (
     <span
-      className={`${dim} rounded-full bg-gradient-to-br from-[#6338F6] via-[#534DF7] to-[#3898FF] ${shadow} flex items-center justify-center text-white shrink-0`}
+      className={`${dim} rounded-full bg-gradient-to-br from-[#7C3AED] via-[#6338F6] to-[#4F39F6] ${shadow} flex items-center justify-center text-white shrink-0`}
     >
       <Sparkles className={iconDim} strokeWidth={2} />
     </span>
+  );
+}
+
+/** Glossy 3D-style smiling white robot mascot with glowing purple orbital halo */
+function RustRobotMascot() {
+  return (
+    <div className="relative w-44 h-36 flex items-center justify-center select-none">
+      {/* Ambient pastel lavender/periwinkle glow */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-4 top-3 bottom-2 rounded-full bg-gradient-to-b from-[#DDD6FE]/65 via-[#C4B5FD]/40 to-transparent dark:from-[#6338F6]/25 dark:via-[#4F46E5]/15 blur-xl pointer-events-none"
+      />
+      <svg
+        viewBox="0 0 220 176"
+        className="relative w-full h-full drop-shadow-[0_14px_26px_rgba(99,56,246,0.18)]"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="robotBodyGrad" cx="40%" cy="28%" r="72%">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="68%" stopColor="#F1F5FF" />
+            <stop offset="100%" stopColor="#D8D4FE" />
+          </radialGradient>
+          <radialGradient id="robotTorsoGrad" cx="50%" cy="20%" r="80%">
+            <stop offset="0%" stopColor="#F5F3FF" />
+            <stop offset="100%" stopColor="#C4B5FD" />
+          </radialGradient>
+          <linearGradient id="visorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#1E1B4B" />
+            <stop offset="55%" stopColor="#0F172A" />
+            <stop offset="100%" stopColor="#1E1B4B" />
+          </linearGradient>
+          <linearGradient id="haloGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#C4B5FD" stopOpacity="0.85" />
+            <stop offset="50%" stopColor="#818CF8" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#A78BFA" stopOpacity="0.85" />
+          </linearGradient>
+          <linearGradient id="antennaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#7C3AED" />
+            <stop offset="100%" stopColor="#C4B5FD" />
+          </linearGradient>
+        </defs>
+
+        {/* Back half of orbital halo */}
+        <path
+          d="M 28 100 C 20 68, 185 40, 194 74"
+          fill="none"
+          stroke="url(#haloGrad)"
+          strokeWidth="7"
+          strokeLinecap="round"
+          opacity="0.45"
+        />
+
+        {/* Soft bottom shadow ellipse */}
+        <ellipse cx="110" cy="152" rx="44" ry="8" fill="#8B5CF6" opacity="0.14" />
+
+        {/* Antenna */}
+        <line
+          x1="126"
+          y1="42"
+          x2="134"
+          y2="24"
+          stroke="url(#antennaGrad)"
+          strokeWidth="4.5"
+          strokeLinecap="round"
+        />
+        <circle cx="136" cy="21" r="6" fill="#6338F6" />
+        <circle cx="134" cy="19" r="2" fill="#E0E7FF" />
+
+        {/* Mini rounded shoulders/torso */}
+        <path
+          d="M 76 124 C 76 112, 144 112, 144 124 L 140 140 C 138 147, 82 147, 80 140 Z"
+          fill="url(#robotTorsoGrad)"
+        />
+        <ellipse cx="110" cy="133" rx="16" ry="5" fill="#FFFFFF" opacity="0.65" />
+
+        {/* Side ear pods */}
+        <rect x="46" y="72" width="14" height="30" rx="7" fill="#C4B5FD" />
+        <rect x="160" y="72" width="14" height="30" rx="7" fill="#C4B5FD" />
+
+        {/* Main glossy white rounded robot head */}
+        <rect
+          x="56"
+          y="40"
+          width="108"
+          height="84"
+          rx="40"
+          fill="url(#robotBodyGrad)"
+          stroke="#E9E7FF"
+          strokeWidth="2"
+        />
+        {/* Top glossy head highlight */}
+        <ellipse cx="102" cy="51" rx="28" ry="6.5" fill="#FFFFFF" opacity="0.88" />
+
+        {/* Deep rounded visor screen */}
+        <rect
+          x="70"
+          y="58"
+          width="80"
+          height="50"
+          rx="22"
+          fill="url(#visorGrad)"
+          stroke="#4338CA"
+          strokeWidth="1.5"
+          strokeOpacity="0.45"
+        />
+        {/* Subtle visor gloss */}
+        <path
+          d="M 84 64 C 98 61, 122 61, 136 64"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          opacity="0.18"
+        />
+
+        {/* Happy smiling glowing eyes (^ ^) */}
+        <path
+          d="M 85 86 C 89 77, 98 77, 102 86"
+          fill="none"
+          stroke="#93C5FD"
+          strokeWidth="5.5"
+          strokeLinecap="round"
+          opacity="0.45"
+        />
+        <path
+          d="M 85 86 C 89 77, 98 77, 102 86"
+          fill="none"
+          stroke="#E0F2FE"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M 118 86 C 122 77, 131 77, 135 86"
+          fill="none"
+          stroke="#93C5FD"
+          strokeWidth="5.5"
+          strokeLinecap="round"
+          opacity="0.45"
+        />
+        <path
+          d="M 118 86 C 122 77, 131 77, 135 86"
+          fill="none"
+          stroke="#E0F2FE"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+
+        {/* Front half of orbital halo */}
+        <path
+          d="M 28 100 C 38 134, 198 106, 194 74"
+          fill="none"
+          stroke="url(#haloGrad)"
+          strokeWidth="7.5"
+          strokeLinecap="round"
+          opacity="0.85"
+        />
+
+        {/* Floating sparkles */}
+        <path
+          d="M 38 44 L 41 51 L 48 54 L 41 57 L 38 64 L 35 57 L 28 54 L 35 51 Z"
+          fill="#8B5CF6"
+          opacity="0.85"
+        />
+        <path
+          d="M 184 114 L 186.5 120 L 192.5 122.5 L 186.5 125 L 184 131 L 181.5 125 L 175.5 122.5 L 181.5 120 Z"
+          fill="#6338F6"
+          opacity="0.9"
+        />
+        <circle cx="174" cy="40" r="3" fill="#A78BFA" opacity="0.8" />
+        <circle cx="48" cy="126" r="2.5" fill="#818CF8" opacity="0.7" />
+        <circle cx="195" cy="100" r="2" fill="#C4B5FD" opacity="0.9" />
+      </svg>
+    </div>
   );
 }
 
@@ -252,9 +438,10 @@ export function RustAgentPanel({
 
   const scrollEndRef = useRef<HTMLDivElement>(null);
 
-  const firstNameLower = userName.trim().split(/\s+/)[0]?.toLowerCase() || 'jennies';
+  const rawFirstName = userName.trim().split(/\s+/)[0] || 'Jennies';
+  const firstNameDisplay =
+    rawFirstName.charAt(0).toUpperCase() + rawFirstName.slice(1).toLowerCase();
   const hasConversation = messages.some((m) => m.role === 'user');
-  const activePluginCount = Object.values(enabledPlugins).filter(Boolean).length;
 
   useEffect(() => {
     if (hasConversation) {
@@ -443,31 +630,38 @@ export function RustAgentPanel({
   return (
     <section
       aria-label="Rust AI Assistant"
-      className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col overflow-hidden shadow-xs relative ${
-        compact ? 'h-[540px]' : 'h-[calc(100vh-6.75rem)] min-h-[680px] max-h-[860px]'
+      className={`bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-[28px] flex flex-col overflow-hidden shadow-[0_12px_40px_rgba(91,67,246,0.06)] relative ${
+        compact ? 'h-[540px]' : 'h-[calc(100vh-6.75rem)] min-h-[660px] max-h-[820px]'
       }`}
     >
-      {/* Top Header Bar (Replicating Image 5) */}
-      <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-white dark:bg-slate-900">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={handleHeaderBack}
-            aria-label="Back"
-            title={hasConversation || mode === 'matcher' ? 'Back to welcome' : 'Back to Nests'}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
-          >
-            <ArrowLeft className="w-4.5 h-4.5" />
-          </button>
+      {/* Top Header Bar matching Screenshot: Purple Sparkle Orb + Rust AI + AI Agent pill + (i) & ... */}
+      <div className="px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-white dark:bg-slate-900">
+        <div className="flex items-center gap-3.5 min-w-0">
+          {(hasConversation || mode === 'matcher' || icebreakerStudioOpen) && (
+            <button
+              type="button"
+              onClick={handleHeaderBack}
+              aria-label="Back to welcome"
+              title="Back to welcome"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
 
-          <RustOrbIcon size="sm" />
+          <RustOrbIcon size="md" />
 
           <div className="min-w-0">
-            <h2 className="text-[15px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">
-              Rust AI
-            </h2>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-[16px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">
+                Rust AI
+              </h2>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#F1EEFF] dark:bg-indigo-950/80 text-[#6338F6] dark:text-[#A5B4FC] text-[11px] font-semibold">
+                AI Agent
+              </span>
+            </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-              Cronium agent · App &amp; web assistant
+              Your intelligent companion for finding the right communities
             </p>
           </div>
         </div>
@@ -481,7 +675,7 @@ export function RustAgentPanel({
                 onResetChat();
               }}
               title="New conversation"
-              className="h-8 px-2.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-8 px-2.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">New Chat</span>
@@ -491,50 +685,45 @@ export function RustAgentPanel({
             <button
               type="button"
               onClick={onExpandFull}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-full text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Expand</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setPluginsOpen((o) => !o);
+              setMenuOpen(false);
+            }}
+            aria-label="Rust AI capabilities and plugins"
+            title="Capabilities & plugins"
+            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+              pluginsOpen
+                ? 'bg-[#F1EEFF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
+                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Info className="w-[18px] h-[18px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen((o) => !o);
+              setPluginsOpen(false);
+            }}
+            aria-label="Rust AI modes and prompt history"
+            title="Modes & prompt history"
+            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+              menuOpen
+                ? 'bg-[#F1EEFF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
+                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <MoreHorizontal className="w-[18px] h-[18px]" />
+          </button>
         </div>
-      </div>
-
-      {/* Sub-header Row: Hamburger Menu (Left) + 3 plugins (Right) */}
-      <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-white dark:bg-slate-900">
-        <button
-          type="button"
-          onClick={() => {
-            setMenuOpen((o) => !o);
-            setPluginsOpen(false);
-          }}
-          aria-label="Open menu and prompt history"
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-            menuOpen
-              ? 'bg-[#EEF2FF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Menu className="w-4.5 h-4.5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setPluginsOpen((o) => !o);
-            setMenuOpen(false);
-          }}
-          className={`h-8 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-            pluginsOpen
-              ? 'bg-[#EEF2FF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          <Puzzle className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-          <span>
-            {activePluginCount} plugin{activePluginCount === 1 ? '' : 's'}
-          </span>
-        </button>
       </div>
 
       {/* Collapsible Menu & Prompt History Panel (Triggered by ☰) */}
@@ -1160,90 +1349,47 @@ export function RustAgentPanel({
             )}
           </div>
         ) : !hasConversation ? (
-          /* Exact Welcome Canvas Replicating Image 5 */
-          <div className="max-w-lg mx-auto pt-4 pb-2 flex flex-col items-center">
-            <RustOrbIcon size="lg" />
+          /* Centered Welcome Canvas matching Screenshot */
+          <div className="h-full max-w-[560px] mx-auto py-4 flex flex-col items-center justify-center">
+            <RustRobotMascot />
 
-            <h1 className="mt-5 text-[24px] font-extrabold tracking-tight text-slate-900 dark:text-white text-center">
-              Ask me anything, {firstNameLower}
+            <h1 className="mt-2 text-[26px] sm:text-[28px] font-extrabold tracking-tight text-slate-900 dark:text-white text-center leading-tight">
+              <span>Ask me anything, </span>
+              <span className="text-[#6338F6] dark:text-[#818CF8]">{firstNameDisplay}</span>
             </h1>
 
-            <p className="mt-2.5 max-w-md text-[13.5px] leading-relaxed text-slate-500 dark:text-slate-400 text-center">
-              Get help with Cronium Nests, events, and posts — or share photos, videos, and files
-              to explore any topic.
+            <p className="mt-2.5 max-w-md text-[14px] leading-relaxed text-slate-500 dark:text-slate-400 text-center">
+              I&apos;m here to help you find the best communities, get smart recommendations, and
+              connect with like-minded people.
             </p>
 
-            {/* ABOUT CRONIUM Section */}
-            <div className="w-full mt-7 space-y-2.5">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-                  <Compass className="w-4 h-4 text-[#6338F6] dark:text-[#A5B4FC]" />
-                  <span>About Cronium</span>
-                </div>
+            {/* "Try asking..." Lavender Pill Tab + 2x2 Suggestion Grid */}
+            <div className="w-full mt-7">
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-t-2xl rounded-br-xl bg-[#F3F0FF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC] text-xs font-bold mb-2">
+                <Zap className="w-3.5 h-3.5 fill-current" />
+                <span>Try asking...</span>
               </div>
 
-              <div className="space-y-2.5">
-                {ABOUT_CRONIUM_PROMPTS.map((promptText) => (
-                  <button
-                    key={promptText}
-                    type="button"
-                    onClick={() => void handleStarterPromptClick(promptText)}
-                    className="w-full px-4 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-[#6338F6]/50 hover:bg-[#FAF8FF] dark:hover:bg-indigo-950/30 text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 shadow-2xs transition-all cursor-pointer"
-                  >
-                    {promptText}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* BEYOND THE APP Section */}
-            <div className="w-full mt-6 space-y-2.5">
-              <div className="flex items-center gap-2 px-1 text-[11.5px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-                <Lightbulb className="w-4 h-4 text-sky-500" />
-                <span>Beyond the App</span>
-              </div>
-
-              <div className="space-y-2.5">
-                {BEYOND_APP_PROMPTS.map((promptText) => (
-                  <button
-                    key={promptText}
-                    type="button"
-                    onClick={() => void handleStarterPromptClick(promptText)}
-                    className="w-full px-4 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-sky-400/60 hover:bg-sky-50/40 dark:hover:bg-sky-950/20 text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 shadow-2xs transition-all cursor-pointer"
-                  >
-                    {promptText}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* AI ICEBREAKERS Section */}
-            <div className="w-full mt-6 space-y-2.5">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-                  <Sparkles className="w-4 h-4 text-[#6338F6] dark:text-[#A5B4FC]" />
-                  <span>AI Icebreakers</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIcebreakerStudioOpen(true)}
-                  className="text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:underline cursor-pointer"
-                >
-                  Generate &amp; Post →
-                </button>
-              </div>
-
-              <div className="space-y-2.5">
-                {AI_ICEBREAKER_PROMPTS.map((promptText) => (
-                  <button
-                    key={promptText}
-                    type="button"
-                    onClick={() => void handleStarterPromptClick(promptText)}
-                    className="w-full px-4 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-[#6338F6]/50 hover:bg-[#FAF8FF] dark:hover:bg-indigo-950/30 text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 shadow-2xs transition-all cursor-pointer"
-                  >
-                    {promptText}
-                  </button>
-                ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {TRY_ASKING_CARDS.map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => void handleStarterPromptClick(card.text)}
+                      className="group w-full px-4 py-3.5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/85 dark:border-slate-800 hover:border-[#6338F6]/50 hover:bg-[#FAF9FF] dark:hover:bg-indigo-950/35 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon className="w-4.5 h-4.5 text-[#6338F6] dark:text-[#A5B4FC] shrink-0" />
+                        <span className="text-[12.5px] font-medium text-slate-800 dark:text-slate-100 leading-snug">
+                          {card.text}
+                        </span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#6338F6] dark:group-hover:text-[#A5B4FC] shrink-0 transition-colors" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -1324,10 +1470,10 @@ export function RustAgentPanel({
         )}
       </div>
 
-      {/* Bottom Floating Pill Composer (Exact Match to Image 5) */}
+      {/* Bottom Floating Pill Composer matching Screenshot */}
       <form
         onSubmit={handleSubmit}
-        className="px-4 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 space-y-2"
+        className="px-5 sm:px-6 pb-5 pt-2 bg-white dark:bg-slate-900 shrink-0 space-y-2"
       >
         {attachedFileName && (
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#EEF2FF] dark:bg-indigo-950/60 text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC]">
@@ -1346,7 +1492,7 @@ export function RustAgentPanel({
           </div>
         )}
 
-        <div className="max-w-2xl mx-auto h-12 px-2 rounded-full bg-[#F8FAFC] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center gap-2 focus-within:border-[#6338F6]/60 focus-within:ring-2 focus-within:ring-[#6338F6]/15 transition-all">
+        <div className="max-w-2xl mx-auto h-14 px-2.5 rounded-full bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 shadow-[0_6px_24px_rgba(91,67,246,0.08)] flex items-center gap-3 focus-within:border-[#6338F6]/60 focus-within:ring-2 focus-within:ring-[#6338F6]/15 transition-all">
           <input
             ref={fileInputRef}
             type="file"
@@ -1359,7 +1505,7 @@ export function RustAgentPanel({
             onClick={() => fileInputRef.current?.click()}
             aria-label="Attach photo, video, or file"
             title="Attach photo, video, or file"
-            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors shrink-0 cursor-pointer"
+            className="w-10 h-10 rounded-full bg-[#F3F0FF] hover:bg-[#EAE4FF] dark:bg-indigo-950/80 dark:hover:bg-indigo-900 text-[#6338F6] dark:text-[#A5B4FC] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
           >
             <Plus className="w-5 h-5" />
           </button>
@@ -1378,7 +1524,7 @@ export function RustAgentPanel({
               type="button"
               onClick={onStopStreaming}
               aria-label="Stop response"
-              className="w-9 h-9 rounded-full bg-slate-900 dark:bg-slate-700 text-white flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-10 h-10 rounded-full bg-slate-900 dark:bg-slate-700 text-white flex items-center justify-center shrink-0 cursor-pointer"
             >
               <Square className="w-3.5 h-3.5 fill-current" />
             </button>
@@ -1387,10 +1533,10 @@ export function RustAgentPanel({
               type="submit"
               disabled={!input.trim() && !attachedFileName}
               aria-label="Send message to Rust AI"
-              className={`w-9 h-9 rounded-full flex items-center justify-center text-white shrink-0 transition-all ${
+              className={`w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0 transition-all ${
                 input.trim() || attachedFileName
-                  ? 'bg-gradient-to-br from-[#6338F6] to-[#3B82F6] hover:opacity-95 shadow-xs cursor-pointer'
-                  : 'bg-[#A5B4FC] dark:bg-indigo-900/60 cursor-default'
+                  ? 'bg-gradient-to-br from-[#7C3AED] to-[#5B3CF5] hover:brightness-105 shadow-[0_6px_16px_rgba(91,60,245,0.32)] cursor-pointer'
+                  : 'bg-gradient-to-br from-[#7C3AED]/85 to-[#5B3CF5]/85 opacity-85 cursor-default'
               }`}
             >
               <Send className="w-4 h-4 -ml-0.5" />

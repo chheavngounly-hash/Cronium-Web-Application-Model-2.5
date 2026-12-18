@@ -4,6 +4,7 @@ import {
   ChevronRight,
   MessageSquare,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Users,
   X,
@@ -96,22 +97,19 @@ export function NestsLeftSidebar({
 
   const sidebarCard = (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xs space-y-5">
-      {/* Top Action Row: Events > & Create Nest */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Top Action Row: Soft Lavender Pill & Create a Nest Pill */}
+      <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
           onClick={handlePickEvents}
-          className={`h-10 px-3 rounded-full border text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+          className={`h-10 px-3 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
             isInNests && eventsViewOpen
-              ? 'border-[#5B43F6] bg-indigo-50/70 dark:bg-indigo-950/50 text-[#5B43F6] dark:text-[#818CF8]'
-              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800'
+              ? 'bg-[#EAE4FF] dark:bg-indigo-950 text-[#5B43F6] dark:text-[#A5B4FC] ring-1 ring-[#6338F6]/40'
+              : 'bg-[#F3F0FF] hover:bg-[#EAE4FF] dark:bg-indigo-950/60 dark:hover:bg-indigo-950 text-[#5B43F6] dark:text-[#A5B4FC]'
           }`}
         >
-          <span className="w-6 h-6 rounded-full bg-indigo-50 dark:bg-indigo-950/80 text-[#5B43F6] dark:text-[#818CF8] flex items-center justify-center shrink-0">
-            <Calendar className="w-3.5 h-3.5" />
-          </span>
-          <span>Events</span>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+          <Calendar className="w-4 h-4 shrink-0" />
+          <span className="truncate">Events</span>
         </button>
 
         <button
@@ -120,36 +118,37 @@ export function NestsLeftSidebar({
             onOpenCreateNest();
             onCloseMobile();
           }}
-          className="h-10 px-3.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#5B43F6] hover:bg-indigo-50/40 dark:hover:bg-slate-800 text-[13px] font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+          className="h-10 px-3 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#6338F6]/50 hover:bg-[#FAF9FF] dark:hover:bg-slate-800 shadow-[0_2px_8px_rgba(15,23,42,0.03)] text-[12.5px] font-semibold text-slate-800 dark:text-white inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
         >
-          <span className="w-6 h-6 rounded-full bg-indigo-50 dark:bg-indigo-950/80 text-[#5B43F6] dark:text-[#818CF8] flex items-center justify-center shrink-0">
-            <Sparkles className="w-3.5 h-3.5" />
-          </span>
-          <span>Create Nest</span>
+          <Sparkles className="w-3.5 h-3.5 text-[#5B43F6] dark:text-[#A5B4FC] shrink-0" />
+          <span className="truncate">Create a Nest</span>
         </button>
       </div>
 
-      {/* Search Nests, People, or Topics + Rust Sparkle Trigger */}
+      {/* Rounded Search Pill + Soft Lavender Filter Icon Button */}
       <div className="relative flex items-center">
         <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
         <input
           type="text"
           value={directorySearch}
           onChange={(e) => setDirectorySearch(e.target.value)}
-          placeholder="Search nests, people, or topics..."
-          className="w-full h-10 pl-10 pr-11 rounded-full bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6] transition-all"
+          placeholder="Search Nests, people, or topics..."
+          className="w-full h-11 pl-10 pr-12 rounded-full bg-[#F5F7FC] dark:bg-slate-950 border border-slate-200/75 dark:border-slate-800 text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6] transition-all"
         />
         <button
           type="button"
           onClick={() => {
-            onOpenRustMatcher();
-            onCloseMobile();
+            setShowDiscover((s) => !s);
           }}
-          title="Ask Rust to match Nests & peers"
-          aria-label="Ask Rust to match Nests"
-          className="w-7 h-7 rounded-full bg-indigo-50 dark:bg-indigo-950/80 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-[#5B43F6] dark:text-[#818CF8] flex items-center justify-center absolute right-1.5 transition-colors cursor-pointer"
+          title="Filter & discover more Nests"
+          aria-label="Filter and discover Nests"
+          className={`w-8 h-8 rounded-full flex items-center justify-center absolute right-1.5 transition-colors cursor-pointer ${
+            showDiscover
+              ? 'bg-[#6338F6] text-white'
+              : 'bg-[#EFEAFF] hover:bg-[#E4DCFF] dark:bg-indigo-950/80 dark:hover:bg-indigo-900 text-[#5B43F6] dark:text-[#A5B4FC]'
+          }`}
         >
-          <Sparkles className="w-3.5 h-3.5" />
+          <SlidersHorizontal className="w-3.5 h-3.5" />
         </button>
       </div>
 

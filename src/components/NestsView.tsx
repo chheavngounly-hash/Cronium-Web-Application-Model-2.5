@@ -3,9 +3,6 @@ import {
   ArrowLeft,
   Bot,
   Check,
-  ChevronDown,
-  ChevronUp,
-  Clock,
   GitBranch,
   Lock,
   LogOut,
@@ -17,7 +14,6 @@ import {
   Phone,
   PhoneOff,
   Plus,
-  Radio,
   Search,
   Send,
   Settings,
@@ -42,20 +38,7 @@ import type {
   UserProfile,
 } from '../types/cronium';
 import { Avatar } from './Avatar';
-
-interface CommunityEventItem {
-  id: string;
-  title: string;
-  nestId: string;
-  nestName: string;
-  date: string;
-  location: string;
-  format: 'live' | 'local' | 'sprint';
-  attendees: number;
-  host: string;
-  summary: string;
-  topics: string[];
-}
+import { EventsPanel } from './EventsPanel';
 
 interface NestsViewProps {
   nests: Nest[];
@@ -65,7 +48,6 @@ interface NestsViewProps {
   directMessages: DirectMessageThread[];
   activeDmId: string | null;
   eventsViewOpen: boolean;
-  icebreakersUsedForNest: number;
   followedAuthorIds: string[];
   user: UserProfile;
   onSelectNest: (nestId: string) => void;
@@ -93,61 +75,7 @@ interface NestsViewProps {
 }
 
 const QUICK_EMOJIS = ['✨', '🙌', '🛠️', '⚡', '🔥', '💡'];
-
-const INITIAL_COMMUNITY_EVENTS: CommunityEventItem[] = [
-  {
-    id: 'evt_1',
-    title: 'Saturday Builders Coffee & Coworking Morning',
-    nestId: 'oss_systems',
-    nestName: 'High-Throughput OSS Systems',
-    date: 'Sat, Dec 19 · 09:30 AM',
-    location: 'Downtown Roastery · Hybrid Stream',
-    format: 'local',
-    attendees: 34,
-    host: 'Kira Langley',
-    summary: 'Casual morning coworking with fresh pastries, friendly intros, and open demos.',
-    topics: ['Local Meetup', 'Coffee', 'Show & Tell'],
-  },
-  {
-    id: 'evt_2',
-    title: 'Weekend Waterfront Walk-and-Talk',
-    nestId: 'oss_systems',
-    nestName: 'High-Throughput OSS Systems',
-    date: 'Sun, Dec 20 · 11:00 AM',
-    location: 'Waterfront Trail · Local Chapter',
-    format: 'local',
-    attendees: 27,
-    host: 'Paloma Al-Rashid',
-    summary: 'A relaxed 4km waterfront loop to trade ideas away from screens and meet nearby members.',
-    topics: ['Walk-and-Talk', 'Wellness', 'Community'],
-  },
-  {
-    id: 'evt_3',
-    title: 'Everyday AI Showcase & Creative Sketch Club',
-    nestId: 'comm_ml',
-    nestName: 'Neural Vision & Generative AI',
-    date: 'Tue, Dec 22 · 05:00 PM',
-    location: 'Cronium Live Room #2',
-    format: 'live',
-    attendees: 62,
-    host: 'Dr. Elena Rostova',
-    summary: 'Five-minute lightning demos of helpful creative tools, sketchboards, and note companions.',
-    topics: ['Live Room', 'Everyday AI', 'Design'],
-  },
-  {
-    id: 'evt_4',
-    title: 'Simple Family Digital Safety Workshop',
-    nestId: 'comm_cyber',
-    nestName: 'Zero-Trust Cyber Defense',
-    date: 'Thu, Dec 24 · 03:00 PM',
-    location: 'Cronium Live Room #4',
-    format: 'sprint',
-    attendees: 48,
-    host: 'Hiroshi Tanaka',
-    summary: 'Practical, plain-English walkthrough of passkeys, backups, and safe family sharing.',
-    topics: ['Speaker Sprint', 'Digital Safety', 'Q&A'],
-  },
-];
+const CHANNEL_USAGE_STORAGE_KEY = 'cronium_channel_usage_v1';
 
 function VerifiedCircle({ color }: { color?: 'emerald' | 'amber' }) {
   const bg =
@@ -170,7 +98,6 @@ export function NestsView({
   directMessages,
   activeDmId,
   eventsViewOpen,
-  icebreakersUsedForNest: _icebreakersUsedForNest,
   followedAuthorIds,
   user,
   onSelectNest,
@@ -192,20 +119,15 @@ export function NestsView({
 }: NestsViewProps) {
   const [activeTab, setActiveTab] = useState<'chat' | 'members'>('chat');
 
-  // Events full prototype state (filters, Add Event, Join Live Room Stage)
-  const [events, setEvents] = useState<CommunityEventItem[]>(INITIAL_COMMUNITY_EVENTS);
-  const [rsvpIds, setRsvpIds] = useState<string[]>(['evt_1']);
-  const [eventScope, setEventScope] = useState<'all' | 'joined' | 'my-nests'>('all');
-  const [eventFormat, setEventFormat] = useState<'all' | 'live' | 'local' | 'sprint'>('all');
-  const [addEventOpen, setAddEventOpen] = useState(false);
-  const [newEvtTitle, setNewEvtTitle] = useState('');
-  const [newEvtNestId, setNewEvtNestId] = useState(nests[0]?.id ?? 'oss_systems');
-  const [newEvtDate, setNewEvtDate] = useState('Sat, Dec 26 · 10:00 AM');
-  const [newEvtLocation, setNewEvtLocation] = useState('Cronium Live Room #1');
-  const [newEvtFormat, setNewEvtFormat] = useState<'live' | 'local' | 'sprint'>('live');
-  const [newEvtSummary, setNewEvtSummary] = useState('');
-  const [activeLiveEventId, setActiveLiveEventId] = useState<string | null>(null);
-  const [liveMicOn, setLiveMicOn] = useState(false);
+  // Channel usage frequency tracker (moves most-used subsequent sections to the front)
+  const [channelUsageCounts, setChannelUsageCounts] = useState<Record<string, number>>(() => {
+    try {
+      const saved = window.localStorage.getItem(CHANNEL_USAGE_STORAGE_KEY);
+      return saved ? (JSON.parse(saved) as Record<string, number>) : {};
+    } catch {
+      return {};
+    }
+  });
 
   // Nest options menu, Settings, Invite People, and Sub-Nest modals
   const [nestMenuOpen, setNestMenuOpen] = useState(false);
@@ -217,9 +139,8 @@ export function NestsView({
   const [subNestName, setSubNestName] = useState('');
   const [subNestMemberIds, setSubNestMemberIds] = useState<string[]>([]);
 
-  // Chat composer, AI icebreakers bar & reaction picker state
+  // Chat composer & reaction picker state
   const [draft, setDraft] = useState('');
-  const [icebreakerBarOpen, setIcebreakerBarOpen] = useState(true);
   const [openEmojiForMsgId, setOpenEmojiForMsgId] = useState<string | null>(null);
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
@@ -241,45 +162,49 @@ export function NestsView({
   const activeNest = nests.find((n) => n.id === activeNestId) ?? nests[0];
   const activeChannel =
     activeNest.channels.find((c) => c.id === activeChannelId) ?? activeNest.channels[0];
-  const channelMessages = messagesByChannel[activeChannel.id] ?? [];
+
+  // Exclude Rust AI from inside channel conversations
+  const channelMessages = useMemo(
+    () =>
+      (messagesByChannel[activeChannel.id] ?? []).filter(
+        (m) => m.authorId !== 'rust_ai' && !m.isIcebreaker
+      ),
+    [messagesByChannel, activeChannel.id]
+  );
   const activeDm = activeDmId ? directMessages.find((d) => d.id === activeDmId) ?? null : null;
 
-  const isIcebreakerChannel =
-    activeChannel.name === 'general' ||
-    activeChannel.name === 'local-conversation' ||
-    activeNest.channels[0]?.id === activeChannel.id;
+  // Order channels by usage frequency (highest usage moves to front, preserving original order on ties)
+  const orderedChannels = useMemo(() => {
+    return activeNest.channels
+      .map((ch, index) => ({ ch, index, count: channelUsageCounts[ch.id] ?? 0 }))
+      .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.index - b.index))
+      .map((entry) => entry.ch);
+  }, [activeNest.channels, channelUsageCounts]);
+
+  const handleChannelTabClick = (channelId: string) => {
+    setChannelUsageCounts((prev) => {
+      const next = { ...prev, [channelId]: (prev[channelId] ?? 0) + 1 };
+      try {
+        window.localStorage.setItem(CHANNEL_USAGE_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+    onSelectChannel(channelId);
+  };
 
   const channelIcebreakers = useMemo(
     () => getNestIcebreakers(activeNest.id, activeNest.name, activeChannel.name),
     [activeNest.id, activeNest.name, activeChannel.name]
   );
 
-  const handleReplyToIcebreaker = (promptText: string) => {
-    const questionPart = promptText.split('—').pop()?.trim() ?? promptText;
-    const shortSnippet = questionPart.length > 68 ? `${questionPart.slice(0, 65).trimEnd()}...` : questionPart;
-    setDraft(`Re: "${shortSnippet}" — `);
+  const handleUseIcebreakerPill = (promptText: string) => {
+    setDraft(promptText);
     window.setTimeout(() => {
       chatInputRef.current?.focus();
     }, 20);
   };
-
-  const joinedNestIds = useMemo(
-    () => new Set(nests.filter((n) => n.joined).map((n) => n.id)),
-    [nests]
-  );
-
-  const filteredEvents = useMemo(() => {
-    return events.filter((evt) => {
-      if (eventScope === 'joined' && !rsvpIds.includes(evt.id)) return false;
-      if (eventScope === 'my-nests' && !joinedNestIds.has(evt.nestId)) return false;
-      if (eventFormat !== 'all' && evt.format !== eventFormat) return false;
-      return true;
-    });
-  }, [events, eventScope, eventFormat, rsvpIds, joinedNestIds]);
-
-  const activeLiveEvent = activeLiveEventId
-    ? events.find((e) => e.id === activeLiveEventId) ?? null
-    : null;
 
   const invitablePeers = useMemo(() => {
     const existingIds = new Set(activeNest.members.map((m) => m.id));
@@ -360,39 +285,6 @@ export function NestsView({
     setNestSettingsOpen(false);
   };
 
-  const handlePublishEvent = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newEvtTitle.trim()) return;
-    const targetNest = nests.find((n) => n.id === newEvtNestId) ?? nests[0];
-    const created: CommunityEventItem = {
-      id: `evt_${Date.now()}`,
-      title: newEvtTitle.trim(),
-      nestId: targetNest.id,
-      nestName: targetNest.name,
-      date: newEvtDate.trim() || 'Upcoming · 10:00 AM',
-      location: newEvtLocation.trim() || 'Cronium Live Room',
-      format: newEvtFormat,
-      attendees: 1,
-      host: user.name,
-      summary:
-        newEvtSummary.trim() ||
-        `Community session hosted by ${user.name} for members of ${targetNest.name}.`,
-      topics: [
-        newEvtFormat === 'live'
-          ? 'Live Room'
-          : newEvtFormat === 'local'
-            ? 'Local Meetup'
-            : 'Speaker Sprint',
-        targetNest.category,
-      ],
-    };
-    setEvents((prev) => [created, ...prev]);
-    setRsvpIds((prev) => [...prev, created.id]);
-    setNewEvtTitle('');
-    setNewEvtSummary('');
-    setAddEventOpen(false);
-  };
-
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = draft.trim();
@@ -411,18 +303,6 @@ export function NestsView({
     setDmDraft('');
   };
 
-  const handleToggleRsvp = (eventId: string) => {
-    setRsvpIds((prev) =>
-      prev.includes(eventId) ? prev.filter((id) => id !== eventId) : [...prev, eventId]
-    );
-  };
-
-  const handleOpenEventNest = (nestId: string) => {
-    onCloseEventsView();
-    onSelectDm(null);
-    onSelectNest(nestId);
-  };
-
   const handleMessageMember = (member: NestMember) => {
     onCloseEventsView();
     onStartDmWithPeer({
@@ -436,318 +316,19 @@ export function NestsView({
 
   return (
     <>
-      <section className="view-enter flex-1 min-w-0 w-full max-w-[660px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs flex flex-col h-[calc(100vh-10rem)] min-h-[560px] max-h-[720px]">
+      <section className="view-enter flex-1 min-w-0 w-full max-w-[600px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs flex flex-col h-[calc(100vh-10.5rem)] min-h-[540px] max-h-[680px]">
         {eventsViewOpen ? (
-          /* COMMUNITY EVENTS PANEL (Filters, Add Event, Join Live Room Stage) */
-          <div className="flex flex-col h-full">
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={onCloseEventsView}
-                  aria-label="Back to Nest"
-                  className="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h2 className="text-[16px] font-extrabold text-slate-900 dark:text-white">
-                    Events
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Live rooms, local coffee meetups, and community speaker sessions
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAddEventOpen((o) => !o)}
-                  className="h-9 px-3.5 rounded-full bg-[#5B43F6] hover:bg-[#4A32E5] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Event</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Active Live Room Stage Banner */}
-            {activeLiveEvent && (
-              <div className="mx-5 mt-4 p-4 rounded-2xl bg-gradient-to-r from-[#4F39F6] to-[#7C3AED] text-white flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-100">
-                    <Radio className="w-3.5 h-3.5" />
-                    <span>LIVE ROOM · {activeLiveEvent.location}</span>
-                  </div>
-                  <div className="text-sm font-extrabold truncate mt-0.5">
-                    {activeLiveEvent.title}
-                  </div>
-                  <div className="text-xs text-indigo-100 mt-0.5">
-                    Host: {activeLiveEvent.host} · {activeLiveEvent.attendees + 1} on stage &amp; listening
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setLiveMicOn((m) => !m)}
-                    className={`h-8 px-3 rounded-full text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                      liveMicOn
-                        ? 'bg-emerald-400 text-slate-950'
-                        : 'bg-white/15 hover:bg-white/25 text-white'
-                    }`}
-                  >
-                    {liveMicOn ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
-                    <span>{liveMicOn ? 'Mic Live' : 'Muted'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveLiveEventId(null);
-                      setLiveMicOn(false);
-                    }}
-                    className="h-8 px-3 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer"
-                  >
-                    Leave Stage
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Inline Add Event Form */}
-            {addEventOpen && (
-              <form
-                onSubmit={handlePublishEvent}
-                className="mx-5 mt-4 p-4 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-[#F8FAFF] dark:bg-slate-950/70 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    Host a New Community Event
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setAddEventOpen(false)}
-                    className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <input
-                    type="text"
-                    required
-                    value={newEvtTitle}
-                    onChange={(e) => setNewEvtTitle(e.target.value)}
-                    placeholder="Event Title"
-                    className="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
-                  />
-                  <select
-                    value={newEvtNestId}
-                    onChange={(e) => setNewEvtNestId(e.target.value)}
-                    className="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200"
-                  >
-                    {nests.map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {n.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    value={newEvtDate}
-                    onChange={(e) => setNewEvtDate(e.target.value)}
-                    placeholder="Date & Time"
-                    className="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
-                  />
-                  <input
-                    type="text"
-                    value={newEvtLocation}
-                    onChange={(e) => setNewEvtLocation(e.target.value)}
-                    placeholder="Venue, City, or Live Room"
-                    className="h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    {([
-                      { id: 'live', label: 'Live Room' },
-                      { id: 'local', label: 'Local Meetup' },
-                      { id: 'sprint', label: 'Speaker Sprint' },
-                    ] as const).map((fmt) => (
-                      <button
-                        key={fmt.id}
-                        type="button"
-                        onClick={() => setNewEvtFormat(fmt.id)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
-                          newEvtFormat === fmt.id
-                            ? 'bg-[#5B43F6] text-white'
-                            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {fmt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="submit"
-                    className="h-8 px-4 rounded-full bg-[#5B43F6] hover:bg-[#4A32E5] text-white text-xs font-bold cursor-pointer"
-                  >
-                    Publish Event
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Events Filter Strip */}
-            <div className="px-5 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80">
-                {([
-                  { id: 'all', label: 'All Events' },
-                  { id: 'joined', label: `Attending (${rsvpIds.length})` },
-                  { id: 'my-nests', label: 'My Nests Only' },
-                ] as const).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setEventScope(tab.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      eventScope === tab.id
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {([
-                  { id: 'all', label: 'All Formats' },
-                  { id: 'live', label: 'Live Rooms' },
-                  { id: 'local', label: 'Local Meetups' },
-                  { id: 'sprint', label: 'Speaker Sprints' },
-                ] as const).map((fmt) => (
-                  <button
-                    key={fmt.id}
-                    type="button"
-                    onClick={() => setEventFormat(fmt.id)}
-                    className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer ${
-                      eventFormat === fmt.id
-                        ? 'bg-indigo-50 dark:bg-indigo-950/70 text-[#5B43F6] dark:text-[#818CF8] border border-indigo-200 dark:border-indigo-800'
-                        : 'bg-[#FAFBFD] dark:bg-slate-950 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {fmt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="p-5 pt-2 space-y-3 overflow-y-auto flex-1">
-              {filteredEvents.length === 0 ? (
-                <div className="py-12 text-center space-y-2">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">
-                    No events match these filters
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEventScope('all');
-                      setEventFormat('all');
-                    }}
-                    className="h-8 px-3.5 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    Clear Filters
-                  </button>
-                </div>
-              ) : (
-                filteredEvents.map((evt) => {
-                  const isGoing = rsvpIds.includes(evt.id);
-                  const isLiveActive = activeLiveEventId === evt.id;
-                  return (
-                    <div
-                      key={evt.id}
-                      className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                    >
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap text-xs">
-                          <span className="font-semibold text-[#5B43F6] dark:text-[#818CF8]">
-                            {evt.nestName}
-                          </span>
-                          <span className="text-slate-300 dark:text-slate-700">·</span>
-                          <span className="text-slate-500 dark:text-slate-400">
-                            Host:{' '}
-                            <button
-                              type="button"
-                              onClick={() => onOpenUserProfile(evt.host)}
-                              className="font-semibold text-slate-700 dark:text-slate-200 hover:text-[#5B43F6] dark:hover:text-[#818CF8] hover:underline cursor-pointer"
-                            >
-                              {evt.host}
-                            </button>
-                          </span>
-                        </div>
-                        <h3 className="text-[15px] font-bold text-slate-900 dark:text-white">
-                          {evt.title}
-                        </h3>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {evt.summary}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400 pt-0.5">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5 text-slate-400" />
-                            <span>{evt.date}</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                            <span>{evt.location}</span>
-                          </span>
-                          <span className="font-mono tabular-nums">
-                            {evt.attendees + (isGoing ? 1 : 0)} attending
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                        {evt.format !== 'local' && (
-                          <button
-                            type="button"
-                            onClick={() => setActiveLiveEventId(isLiveActive ? null : evt.id)}
-                            className={`h-9 px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                              isLiveActive
-                                ? 'bg-rose-500 text-white'
-                                : 'bg-indigo-50 dark:bg-indigo-950/70 text-[#5B43F6] dark:text-[#818CF8] border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100'
-                            }`}
-                          >
-                            <Radio className="w-3.5 h-3.5" />
-                            <span>{isLiveActive ? 'Leave Room' : 'Join Live Room'}</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEventNest(evt.nestId)}
-                          className="h-9 px-3.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                        >
-                          Open Nest
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleRsvp(evt.id)}
-                          className={`h-9 px-4 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                            isGoing
-                              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-                              : 'bg-[#5B43F6] hover:bg-[#4A32E5] text-white'
-                          }`}
-                        >
-                          {isGoing ? 'Attending ✓' : 'Attend'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
+          <EventsPanel
+            nests={nests}
+            user={user}
+            onCloseEventsView={onCloseEventsView}
+            onSelectNest={(nestId) => {
+              onCloseEventsView();
+              onSelectDm(null);
+              onSelectNest(nestId);
+            }}
+            onOpenUserProfile={onOpenUserProfile}
+          />
         ) : activeDm ? (
           /* LIVE 1-ON-1 DIRECT MESSAGE VIEW (with E2EE verification & Voice/Video Call controls) */
           <div className="flex flex-col h-full">
@@ -1141,105 +722,40 @@ export function NestsView({
             {activeTab === 'chat' ? (
               /* NEST CHAT STREAM */
               <>
-                <div className="px-4 sm:px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center bg-white dark:bg-slate-900">
-                  <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-                    {activeNest.channels.map((ch) => {
+                {/* Top Channel Bar: Frequency-Sorted with Crisp Active Underline */}
+                <div className="px-4 sm:px-5 pt-2.5 pb-1 border-b border-slate-100 dark:border-slate-800 flex items-center bg-white dark:bg-slate-900">
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1.5">
+                    {orderedChannels.map((ch) => {
                       const isSelected = ch.id === activeChannel.id;
                       return (
-                        <button
-                          key={ch.id}
-                          type="button"
-                          onClick={() => onSelectChannel(ch.id)}
-                          className={`relative px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#F1F5F9] dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
-                              : 'bg-[#F8FAFC] dark:bg-slate-950 text-slate-600 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          <span>#{ch.name}</span>
-                          {ch.unreadCount > 0 && !isSelected && (
-                            <span className="ml-1.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[#5B43F6] text-white text-[10px] font-mono tabular-nums">
-                              {ch.unreadCount}
-                            </span>
-                          )}
+                        <div key={ch.id} className="relative pb-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleChannelTabClick(ch.id)}
+                            className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#F1F5F9] dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
+                                : 'bg-[#F8FAFC] dark:bg-slate-950 text-slate-600 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            <span>#{ch.name}</span>
+                            {ch.unreadCount > 0 && !isSelected && (
+                              <span className="ml-1.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[#5B43F6] text-white text-[10px] font-mono tabular-nums">
+                                {ch.unreadCount}
+                              </span>
+                            )}
+                          </button>
                           {isSelected && (
                             <span
                               aria-hidden="true"
-                              className="absolute left-2.5 right-2.5 -bottom-2 h-[2px] rounded-full bg-slate-400/80 dark:bg-[#818CF8]"
+                              className="absolute left-2.5 right-2.5 bottom-0 h-[2px] rounded-full bg-slate-900 dark:bg-[#818CF8]"
                             />
                           )}
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
                 </div>
-
-                {/* User-Friendly AI Icebreakers Bar for #general and #local-conversation */}
-                {isIcebreakerChannel && (
-                  <div className="px-4 sm:px-5 py-2.5 border-b border-indigo-100/90 dark:border-slate-800 bg-gradient-to-r from-[#F6F5FF] via-[#F9FAFF] to-[#F4F8FF] dark:from-indigo-950/35 dark:via-slate-900 dark:to-slate-900 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="w-5 h-5 rounded-full bg-gradient-to-br from-[#5B43F6] to-[#8B5CF6] text-white flex items-center justify-center shrink-0">
-                          <Sparkles className="w-3 h-3" />
-                        </span>
-                        <span className="text-[11.5px] font-bold text-slate-900 dark:text-white truncate">
-                          AI Icebreakers
-                        </span>
-                        <span className="text-[11px] font-medium text-[#5B43F6] dark:text-[#A5B4FC] truncate">
-                          · #{activeChannel.name}
-                        </span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setIcebreakerBarOpen((o) => !o)}
-                        className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                      >
-                        <span>{icebreakerBarOpen ? 'Hide' : 'Show 2 prompts'}</span>
-                        {icebreakerBarOpen ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                    </div>
-
-                    {icebreakerBarOpen && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {channelIcebreakers.map((promptText, idx) => (
-                          <div
-                            key={`${activeChannel.id}_ib_${idx}`}
-                            className="rounded-xl bg-white/95 dark:bg-slate-900/90 border border-indigo-100/90 dark:border-slate-800 px-3 py-2.5 flex flex-col justify-between gap-2 shadow-2xs"
-                          >
-                            <p className="text-[11.5px] leading-[1.45] text-slate-700 dark:text-slate-200">
-                              <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#EEF0FF] dark:bg-indigo-950 text-[#5B43F6] dark:text-[#A5B4FC] text-[10px] font-bold mr-1.5 align-text-top">
-                                {idx + 1}
-                              </span>
-                              {promptText}
-                            </p>
-
-                            <div className="flex items-center justify-between gap-2 pt-0.5">
-                              <button
-                                type="button"
-                                onClick={() => handleReplyToIcebreaker(promptText)}
-                                className="text-[11px] font-semibold text-[#5B43F6] dark:text-[#A5B4FC] hover:underline cursor-pointer"
-                              >
-                                Answer in chat
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onSendChannelMessage(activeChannel.id, promptText)}
-                                className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-                              >
-                                Ask group
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
 
                 <div
                   ref={chatScrollRef}
@@ -1257,51 +773,6 @@ export function NestsView({
                   ) : (
                     channelMessages.map((msg) => {
                       const reactions = msg.reactions ?? [];
-
-                      if (msg.isIcebreaker) {
-                        return (
-                          <div key={msg.id} className="flex items-start gap-3">
-                            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#5B43F6] to-[#8B5CF6] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
-                              <Sparkles className="w-4 h-4" />
-                            </div>
-
-                            <div className="min-w-0 flex-1 space-y-1.5">
-                              <div className="flex items-baseline gap-2 flex-wrap">
-                                <span className="text-[13.5px] font-bold text-slate-900 dark:text-white">
-                                  Rust AI
-                                </span>
-                                <span className="text-[11.5px] text-slate-400">
-                                  {msg.timestamp}
-                                </span>
-                              </div>
-
-                              <div className="inline-block max-w-[460px] px-4 py-3 rounded-2xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-indigo-100/90 dark:border-slate-700/70 text-[13px] text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-line">
-                                {msg.content}
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 relative">
-                                {reactions.map((rx) => (
-                                  <button
-                                    key={rx.emoji}
-                                    type="button"
-                                    onClick={() =>
-                                      onToggleChannelReaction(activeChannel.id, msg.id, rx.emoji)
-                                    }
-                                    className={`h-7 px-2.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                                      rx.reacted
-                                        ? 'border-[#5B43F6] bg-indigo-50 dark:bg-indigo-950/60 text-[#5B43F6] dark:text-[#818CF8]'
-                                        : 'border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
-                                    }`}
-                                  >
-                                    <span>{rx.emoji}</span>
-                                    <span className="tabular-nums">{rx.count}</span>
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      }
 
                       return (
                         <div key={msg.id} className="flex items-start gap-3">
@@ -1397,8 +868,24 @@ export function NestsView({
                   )}
                 </div>
 
-                {/* Clean Rounded Pill Chat Composer */}
-                <div className="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
+                {/* AI Icebreaker Pill Strip Positioned Directly Above the Message Bar */}
+                <div className="px-4 sm:px-5 pt-2.5 pb-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
+                  <div
+                    aria-label="Conversation icebreakers"
+                    className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
+                  >
+                    {channelIcebreakers.map((promptText, idx) => (
+                      <button
+                        key={`${activeChannel.id}_ib_${idx}`}
+                        type="button"
+                        onClick={() => handleUseIcebreakerPill(promptText)}
+                        className="px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-700 hover:border-[#5B43F6]/60 hover:bg-[#F8F7FF] dark:hover:bg-indigo-950/40 text-[12px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 shadow-2xs transition-colors cursor-pointer"
+                      >
+                        {promptText}
+                      </button>
+                    ))}
+                  </div>
+
                   {composerEmojiOpen && (
                     <div className="flex items-center gap-1.5 px-2">
                       {QUICK_EMOJIS.map((em) => (

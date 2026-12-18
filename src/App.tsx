@@ -26,7 +26,6 @@ import type {
   SeedPost,
   UserProfile,
 } from './types/cronium';
-import { getNestIcebreakers } from './data/channelConversations';
 import { CreateNestModal } from './components/CreateNestModal';
 import { HomeView } from './components/HomeView';
 import { NestsLeftSidebar } from './components/NestsLeftSidebar';
@@ -75,10 +74,6 @@ export default function App() {
   );
   const [activeDmId, setActiveDmId] = useState<string | null>(null);
   const [eventsViewOpen, setEventsViewOpen] = useState(false);
-  const [icebreakersUsedByNest, setIcebreakersUsedByNest] = useState<Record<string, number>>({});
-  const [icebreakerChannelsTriggered, setIcebreakerChannelsTriggered] = useState<
-    Record<string, boolean>
-  >({});
   const [messagedPeerIds, setMessagedPeerIds] = useState<string[]>(['u_benoit']);
   const [seeds, setSeeds] = useState<SeedPost[]>(INITIAL_SEEDS);
   const [highlightedSeedId, setHighlightedSeedId] = useState<string | null>(null);
@@ -112,70 +107,6 @@ export default function App() {
       window.localStorage.setItem('cronium_theme', 'light');
     }
   }, [darkMode]);
-
-  // Automatic Rust AI Icebreaker: triggers automatically on #general (main) and #local-conversation, strictly max 2 per Nest
-  useEffect(() => {
-    if (activeSection !== 'nests' || activeDmId || eventsViewOpen) return;
-    const currentNest = nests.find((n) => n.id === activeNestId);
-    if (!currentNest) return;
-    const currentChannel =
-      currentNest.channels.find((c) => c.id === activeChannelId) ?? currentNest.channels[0];
-    if (!currentChannel) return;
-
-    const isEligibleChannel =
-      currentChannel.name === 'general' ||
-      currentChannel.name === 'local-conversation' ||
-      currentNest.channels[0]?.id === currentChannel.id;
-    if (!isEligibleChannel) return;
-
-    const usedInNest = icebreakersUsedByNest[currentNest.id] ?? 0;
-    if (usedInNest >= 2) return;
-    if (icebreakerChannelsTriggered[currentChannel.id]) return;
-
-    const nextSlot = usedInNest + 1;
-    const [promptOne, promptTwo] = getNestIcebreakers(
-      currentNest.id,
-      currentNest.name,
-      currentChannel.name
-    );
-    const content = `${promptOne}\n\n${promptTwo}`;
-
-    setIcebreakersUsedByNest((prev) => ({
-      ...prev,
-      [currentNest.id]: nextSlot,
-    }));
-    setIcebreakerChannelsTriggered((prev) => ({
-      ...prev,
-      [currentChannel.id]: true,
-    }));
-    setMessagesByChannel((prev) => ({
-      ...prev,
-      [currentChannel.id]: [
-        ...(prev[currentChannel.id] ?? []),
-        {
-          id: `icebreaker_${currentNest.id}_${currentChannel.id}_${nextSlot}`,
-          channelId: currentChannel.id,
-          authorId: 'rust_ai',
-          authorName: 'Rust AI Icebreaker',
-          authorRole: 'Community Host',
-          content,
-          timestamp: formatNowTime(),
-          isIcebreaker: true,
-          icebreakerSlot: nextSlot,
-          reactions: [{ emoji: '✨', count: 3 }],
-        },
-      ],
-    }));
-  }, [
-    activeSection,
-    activeNestId,
-    activeChannelId,
-    activeDmId,
-    eventsViewOpen,
-    nests,
-    icebreakersUsedByNest,
-    icebreakerChannelsTriggered,
-  ]);
 
   const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
   const viewedProfile: UserProfile = (() => {
@@ -1293,14 +1224,14 @@ export default function App() {
         [targetChannel.id]: [
           ...(prev[targetChannel.id] ?? []),
           {
-            id: `icebreaker_rust_${Date.now()}`,
+            id: `msg_ib_${Date.now()}`,
             channelId: targetChannel.id,
-            authorId: 'rust_ai',
-            authorName: 'Rust AI',
-            authorRole: 'Community Host',
+            authorId: user.id,
+            authorName: user.name,
+            authorRole: user.role,
+            authorAvatar: user.avatar,
             content,
             timestamp: formatNowTime(),
-            isIcebreaker: true,
             reactions: [{ emoji: '✨', count: 1 }],
           },
         ],
@@ -1311,7 +1242,7 @@ export default function App() {
       setEventsViewOpen(false);
       setActiveSection('nests');
     },
-    [nests]
+    [nests, user.avatar, user.id, user.name, user.role]
   );
 
   const handleToggleJoinFromHome = useCallback((nestId: string) => {
@@ -1467,7 +1398,6 @@ export default function App() {
                 directMessages={directMessages}
                 activeDmId={activeDmId}
                 eventsViewOpen={eventsViewOpen}
-                icebreakersUsedForNest={icebreakersUsedByNest[activeNestId] ?? 0}
                 followedAuthorIds={followedAuthorIds}
                 user={user}
                 onSelectNest={(nestId) => handleOpenNest(nestId)}

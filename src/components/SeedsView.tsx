@@ -328,7 +328,7 @@ export function SeedsView({
   };
 
   return (
-    <div className="view-enter w-full max-w-[660px] space-y-4">
+    <div className="view-enter w-full max-w-[600px] space-y-4">
       {/* Compact Seeds Header & Quick Composer Bar (Matches Image 4) */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
         {/* Top Row: Sparkle Badge + Seeds + Circular Search Button */}
