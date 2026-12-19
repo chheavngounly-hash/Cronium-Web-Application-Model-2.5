@@ -45,50 +45,239 @@ function formatNowTime(): string {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function generatePeerDmReply(
-  userText: string,
-  peerName: string,
-  peerRole: string,
-  userFirstName: string
-): string {
-  const lower = userText.toLowerCase();
-  const peerFirst = peerName.split(' ')[0];
+const REPLY_STOP_WORDS = new Set([
+  'the', 'and', 'for', 'that', 'this', 'with', 'have', 'from', 'your', 'just',
+  'about', 'what', 'when', 'where', 'which', 'would', 'could', 'should', 'there',
+  'their', 'they', 'them', 'been', 'were', 'will', 'into', 'some', 'more', 'very',
+  'really', 'like', 'also', 'here', 'going', 'want', 'think', 'know', 'make',
+  'good', 'great', 'yeah', 'okay', 'sure', 'hello', 'hey', 'hi', 'thanks', 'thank',
+  'please', 'anyone', 'someone', 'today', 'tomorrow', 'tonight', 'doing', 'being',
+]);
 
-  if (/\b(hi|hello|hey|connect|nice to meet|morning|afternoon|evening)\b/.test(lower)) {
-    return `Hey ${userFirstName}! Great to hear from you — I was just catching up on our shared Nest threads. What are you working on this week?`;
+function extractTopicSnippet(userText: string): string {
+  const cleaned = userText
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[^\w\s'-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const words = cleaned.split(' ').filter(Boolean);
+  const meaningful = words.filter(
+    (w) => w.length >= 3 && !REPLY_STOP_WORDS.has(w.toLowerCase())
+  );
+  if (meaningful.length >= 2) {
+    return meaningful.slice(0, 3).join(' ').toLowerCase();
   }
-  if (/\b(coffee|meet|meetup|lunch|walk|call|catch-up|catch up|free|schedule|week|tomorrow|today)\b/.test(lower)) {
-    return `Count me in, ${userFirstName}! Thursday afternoon or Saturday morning works great on my end — let me know which slot feels easier for you.`;
+  if (meaningful.length === 1) {
+    return meaningful[0].toLowerCase();
   }
-  if (/\b(sounds good|great|awesome|perfect|deal|sure|yes|love it|happy to chat)\b/.test(lower)) {
-    return `Awesome — looking forward to it! Feel free to drop any notes or links here whenever you're ready and I'll take a look right away.`;
-  }
-  if (/\b(thanks|thank you|appreciate|cheers)\b/.test(lower)) {
-    return `Anytime, ${userFirstName}! Always happy to compare notes — ping me whenever you want a second pair of eyes.`;
-  }
-  if (lower.includes('?') || /\b(how|what|why|when|where|which|recommend|think|thoughts)\b/.test(lower)) {
-    return `Good question! From my side in ${peerRole}, keeping the first pass lightweight and iterating with quick peer feedback has worked best. Want me to share a couple of examples?`;
-  }
-  return `Love that update, ${userFirstName}! That connects really well with what I've been exploring lately — ${peerFirst} here whenever you want to bounce ideas around.`;
+  return cleaned.slice(0, 36).toLowerCase() || 'that';
 }
 
-function generateNestChannelReply(
-  userText: string,
-  nestName: string,
-  channelName: string,
-  userFirstName: string
-): string {
-  const lower = userText.toLowerCase();
-  if (/\b(coffee|weekend|local|park|cafe|café|walk|meetup)\b/.test(lower)) {
-    return `Count me in, ${userFirstName}! Would love to join a casual #${channelName} meetup — happy to bring a few notes from this week too.`;
+function generateContextualUniqueFallback(params: {
+  kind: 'dm' | 'channel';
+  userText: string;
+  userFirstName: string;
+  responderName: string;
+  responderRole: string;
+  responderLocation?: string;
+  responderSkills?: string[];
+  nestName?: string;
+  channelName?: string;
+  usedReplies: Set<string>;
+}): string {
+  const {
+    kind,
+    userText,
+    userFirstName,
+    responderName,
+    responderRole,
+    responderLocation,
+    responderSkills,
+    nestName,
+    channelName,
+    usedReplies,
+  } = params;
+
+  const lower = userText.toLowerCase().trim();
+  const topic = extractTopicSnippet(userText);
+  const shortQuote =
+    userText.trim().length <= 42
+      ? userText.trim().replace(/[.!?]+$/, '')
+      : topic;
+  const city = responderLocation?.split(',')[0]?.trim();
+  const primarySkill = responderSkills?.[0] || responderRole;
+  const peerFirst = responderName.split(' ')[0];
+
+  const candidates: string[] = [];
+
+  if (/^(hi|hey|hello|yo|hiya|good morning|good afternoon|good evening|morning|sup)\b/.test(lower) && lower.split(/\s+/).length <= 6) {
+    candidates.push(
+      `Hey ${userFirstName}! Just wrapped up a quick sprint on ${primarySkill}—how's your day unfolding so far?`,
+      `Morning/afternoon ${userFirstName}! Good timing, I just stepped back from my desk${city ? ` here in ${city}` : ''}. What's on your radar today?`,
+      `Hi ${userFirstName}, good to see you online! Anything fun or tricky you're diving into right now?`,
+      `Hey there ${userFirstName}—I'm around for a bit between sessions. What sparked the check-in?`
+    );
+  } else if (/\b(how are you|how's it going|how have you been|what's up|whats up)\b/.test(lower)) {
+    candidates.push(
+      `Doing well, ${userFirstName}! Been neck-deep in ${primarySkill} notes all morning, so a break to chat is welcome—how about you?`,
+      `Pretty energized today${city ? `—weather in ${city} actually cooperated` : ''}! How's everything moving on your side?`,
+      `Can't complain at all! Just cleared a stubborn bug earlier, which always improves the mood. How's your week treating you?`
+    );
+  } else if (/\b(coffee|lunch|dinner|drink|meet|meetup|walk|hangout|catch up|catch-up|schedule|free|weekend|friday|saturday|sunday|tomorrow)\b/.test(lower)) {
+    candidates.push(
+      `I could definitely make "${shortQuote}" work! Late afternoon Thursday or mid-morning Saturday is wide open on my calendar—what suits you best?`,
+      `That sounds like a solid plan, ${userFirstName}. Let's lock in a spot around "${topic}"—do you prefer somewhere quiet to talk or a lively neighborhood cafe?`,
+      `I'm down for that! My schedule frees up right after 3pm most days${city ? ` in ${city}` : ''}, so just say the word and I'll send a calendar invite.`,
+      `Would love to—I've been meaning to step away from screens anyway. Shall we aim for a 45-minute window and see where the conversation goes?`
+    );
+  } else if (/\b(code|bug|error|deploy|api|model|rust|python|react|typescript|database|gpu|latency|benchmark|architecture|system|prompt|agent|ai|ml|design|figma|ui|ux)\b/.test(lower)) {
+    candidates.push(
+      `On ${topic}, we saw a noticeable jump once we isolated the bottleneck first instead of tuning everything at once. Are you hitting this in prod or a prototype?`,
+      `Interesting angle on ${topic}—in my ${responderRole} work, pairing a tiny reproducible test case with strict timeouts usually exposes what's going on within ten minutes.`,
+      `I actually wrestled with ${topic} last month! Happy to compare benchmarks or walk through the exact setup that finally stabilized it for us.`,
+      `Regarding ${topic}, keeping the interface minimal before adding extra layers saved us a ton of rework. Which part is giving you the most friction right now?`
+    );
+  } else if (/\b(music|movie|film|book|read|podcast|travel|trip|food|cook|recipe|restaurant|run|gym|hike|photo|camera|art|game)\b/.test(lower)) {
+    candidates.push(
+      `Ooh, ${topic} is right up my alley! I've been collecting recommendations around that lately—what got you into it this week?`,
+      `No way, I was just talking about ${topic} over the weekend${city ? ` with a friend in ${city}` : ''}. Do you have a current favorite you'd recommend?`,
+      `Now you've got my full attention—"${shortQuote}" sounds way more fun than inbox triage. Tell me more about what stood out to you!`
+    );
+  } else if (/\b(thanks|thank you|thx|appreciate|grateful|helpful|cheers)\b/.test(lower)) {
+    candidates.push(
+      `Of course, ${userFirstName}! Glad that helped move things along—let me know how it lands once you try it.`,
+      `No problem at all! Always happy to trade notes on ${primarySkill} whenever you want another perspective.`,
+      `Happy to help—ping me anytime if a follow-up pops up later today.`
+    );
+  } else if (/\b(stressed|tired|overwhelmed|stuck|hard|tough|frustrated|burnout|exhausted|worried)\b/.test(lower)) {
+    candidates.push(
+      `Totally hear you on "${shortQuote}", ${userFirstName}—days like that drain the battery fast. Want to vent about it, or break off one tiny piece together?`,
+      `That sounds heavy, honestly. Sometimes stepping away from ${topic} for twenty minutes resets everything; I'm here if talking through it helps lighten the load.`,
+      `Rough stretch—sorry you're dealing with that right now. If an outside pair of eyes on ${topic} would take some pressure off, just drop the context here.`
+    );
+  } else if (lower.includes('?') || /\b(how|what|why|when|where|which|who|recommend|suggest|advice|opinion|thoughts|should i|do you)\b/.test(lower)) {
+    candidates.push(
+      `For ${topic}, I'd start by testing the smallest assumption first—from a ${responderRole} lens, that usually answers 80% of the question before you over-invest.`,
+      `My honest take on "${shortQuote}": pick the simpler path that you can reverse easily if your needs shift next month. What trade-off matters most to you here?`,
+      `Tough call, though with ${topic} I've had better luck optimizing for clarity over speed early on. Are you weighing two specific options right now?`,
+      `If I were tackling "${shortQuote}" today, I'd pull one concrete example and stress-test it against your main goal—happy to spitball options if you share a bit more!`
+    );
   }
-  if (/\b(win|shipped|finished|milestone|update|sharing|shortcut|tool)\b/.test(lower)) {
-    return `Love hearing that, ${userFirstName}! Small practical wins like this are exactly why #${channelName} in ${nestName} is my favorite check-in.`;
+
+  // Always add rich context-specific general candidates referencing the user's exact topic
+  if (kind === 'channel') {
+    candidates.push(
+      `That point about "${shortQuote}" fits right into what we've been exploring in #${channelName || 'general'}—curious whether anyone else here has tried a similar angle.`,
+      `Piggybacking on ${userFirstName}'s note on ${topic}: from my side in ${responderRole}, the biggest unlock has been documenting the rough edges early.`,
+      `Glad you brought up ${topic} in ${nestName || 'this Nest'}, ${userFirstName}. I've got a couple of real-world examples from ${primarySkill} that connect directly to this.`,
+      `Reading "${shortQuote}" actually gave me a fresh idea for our next ${nestName || 'Nest'} thread—what made you focus on ${topic} right now?`,
+      `Spot-on timing bringing ${topic} into #${channelName || 'general'}—${peerFirst} here, happy to share what worked on our end if you want to compare notes.`
+    );
+  } else {
+    candidates.push(
+      `That makes a lot of sense around ${topic}, ${userFirstName}—it reminds me of a problem I was poking at in ${primarySkill} earlier this week. Where are you taking it next?`,
+      `Hearing you mention "${shortQuote}" definitely sparks a few thoughts! Do you already have a next milestone in mind, or are you still exploring directions?`,
+      `Interesting take on ${topic}—I hadn't framed it quite that way before. What's been the most surprising part of it so far?`,
+      `Fair point on ${topic}, ${userFirstName}. From my corner in ${responderRole}${city ? ` (${city})` : ''}, that's usually where the most interesting breakthroughs happen.`,
+      `Totally with you on "${shortQuote}". If you want to bounce a few variations back and forth later, I'm game!`
+    );
   }
-  if (lower.includes('?') || /\b(anyone|recommend|advice|how|what|help)\b/.test(lower)) {
-    return `Great prompt, ${userFirstName}! A few of us in ${nestName} were just talking about this — happy to drop our short checklist in #${channelName} if helpful.`;
+
+  // Pick the first candidate that hasn't been used yet
+  for (const c of candidates) {
+    const key = c.trim().toLowerCase();
+    if (!usedReplies.has(key)) {
+      usedReplies.add(key);
+      return c;
+    }
   }
-  return `Really appreciate you sharing that, ${userFirstName}! Totally resonates with what we've been discussing in ${nestName} this week.`;
+
+  // Guaranteed unique synthesis if a user sends dozens of messages offline
+  const variantNum = usedReplies.size + 1;
+  const fresh =
+    kind === 'channel'
+      ? `Following up on "${shortQuote}" in #${channelName || 'general'}—from a ${responderRole} perspective, what's the next detail on ${topic} you want to test?`
+      : `Picking up on "${shortQuote}", ${userFirstName}—what's your gut telling you as the next move on ${topic}? (${peerFirst}, note #${variantNum})`;
+  usedReplies.add(fresh.trim().toLowerCase());
+  return fresh;
+}
+
+async function requestUniquePeerReply(params: {
+  kind: 'dm' | 'channel';
+  userText: string;
+  userName: string;
+  responderName: string;
+  responderRole: string;
+  responderBio?: string;
+  responderLocation?: string;
+  responderSkills?: string[];
+  nestName?: string;
+  channelName?: string;
+  recentMessages: Array<{ sender: string; content: string }>;
+  previousReplies: string[];
+  usedReplies: Set<string>;
+}): Promise<string> {
+  const startedAt = Date.now();
+  const minTypingMs = 680;
+  let aiReply: string | null = null;
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 2800);
+
+  try {
+    const res = await fetch('/api/chat/reply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        kind: params.kind,
+        userMessage: params.userText,
+        userName: params.userName,
+        responderName: params.responderName,
+        responderRole: params.responderRole,
+        responderBio: params.responderBio,
+        responderLocation: params.responderLocation,
+        responderSkills: params.responderSkills,
+        nestName: params.nestName,
+        channelName: params.channelName,
+        recentMessages: params.recentMessages.slice(-6),
+        previousReplies: params.previousReplies.slice(-8),
+      }),
+    });
+
+    if (res.ok) {
+      const data = (await res.json()) as { reply?: string };
+      const cleaned = data.reply?.trim();
+      if (cleaned && !params.usedReplies.has(cleaned.toLowerCase())) {
+        params.usedReplies.add(cleaned.toLowerCase());
+        aiReply = cleaned;
+      }
+    }
+  } catch {
+    // Fall back smoothly to the contextual unique generator below
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+
+  const elapsed = Date.now() - startedAt;
+  if (elapsed < minTypingMs) {
+    await new Promise((resolve) => window.setTimeout(resolve, minTypingMs - elapsed));
+  }
+
+  if (aiReply) return aiReply;
+
+  return generateContextualUniqueFallback({
+    kind: params.kind,
+    userText: params.userText,
+    userFirstName: params.userName.split(' ')[0] || 'there',
+    responderName: params.responderName,
+    responderRole: params.responderRole,
+    responderLocation: params.responderLocation,
+    responderSkills: params.responderSkills,
+    nestName: params.nestName,
+    channelName: params.channelName,
+    usedReplies: params.usedReplies,
+  });
 }
 
 function generateFastRustFallbackReply(
@@ -159,11 +348,14 @@ export default function App() {
   >({});
   const dmReplyTimersRef = useRef<Record<string, number>>({});
   const channelReplyTimersRef = useRef<Record<string, number>>({});
+  const usedRepliesRef = useRef<Set<string>>(new Set());
+  const replyRequestSeqRef = useRef<Record<string, number>>({});
+  const lastChannelResponderRef = useRef<Record<string, string>>({});
   const [eventsViewOpen, setEventsViewOpen] = useState(false);
-  const [messagedPeerIds, setMessagedPeerIds] = useState<string[]>(['u_benoit']);
+  const [messagedPeerIds, setMessagedPeerIds] = useState<string[]>(['u_henrik']);
   const [seeds, setSeeds] = useState<SeedPost[]>(INITIAL_SEEDS);
   const [highlightedSeedId, setHighlightedSeedId] = useState<string | null>(null);
-  const [followedAuthorIds, setFollowedAuthorIds] = useState<string[]>(['u_elena']);
+  const [followedAuthorIds, setFollowedAuthorIds] = useState<string[]>(['u_sooyeon']);
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [createNestOpen, setCreateNestOpen] = useState(false);
@@ -361,11 +553,11 @@ export default function App() {
       {
         id: `notif_push_${Date.now()}`,
         category: 'mention',
-        title: `${randomPeer?.name ?? 'Elena Rostova'} invited you to a weekend meetup`,
+        title: `${randomPeer?.name ?? 'Sooyeon Park'} invited you to a weekend meetup`,
         body: '“Hey! Saw your note in #local-conversation — would love to grab coffee before Saturday’s builders morning.”',
         timestamp: 'Just now',
         read: false,
-        actorName: randomPeer?.name ?? 'Elena Rostova',
+        actorName: randomPeer?.name ?? 'Sooyeon Park',
         actorAvatar: randomPeer?.avatar,
         targetSection: 'nests',
         targetNestId: activeNestId,
@@ -669,7 +861,10 @@ export default function App() {
   );
 
   const handleUpdateNest = useCallback(
-    (nestId: string, patch: Partial<Pick<Nest, 'name' | 'description'>>) => {
+    (
+      nestId: string,
+      patch: Partial<Pick<Nest, 'name' | 'description' | 'coverImage'>>
+    ) => {
       setNests((prev) =>
         prev.map((n) => (n.id === nestId ? { ...n, ...patch } : n))
       );
@@ -807,6 +1002,7 @@ export default function App() {
 
   const handleSendChannelMessage = useCallback(
     (channelId: string, content: string) => {
+      const existingChannelMessages = messagesByChannel[channelId] ?? [];
       const newMsg: ChannelMessage = {
         id: `msg_${Date.now()}`,
         channelId,
@@ -823,30 +1019,44 @@ export default function App() {
         [channelId]: [...(prev[channelId] ?? []), newMsg],
       }));
 
-      // Schedule a fast (< 2s) reply from an active Nest member with jumping-dot drafting indicator
+      // Pick a Nest member responder (rotating away from the previous responder so replies feel lively and varied)
       const targetNest =
         nests.find((n) => n.channels.some((c) => c.id === channelId)) ??
         nests.find((n) => n.id === activeNestId) ??
         nests[0];
       const targetChannel = targetNest?.channels.find((c) => c.id === channelId);
-      const candidates = (targetNest?.members ?? []).filter((m) => m.id !== user.id);
+      const allCandidates = (targetNest?.members ?? []).filter((m) => m.id !== user.id);
+      const lastResponderId = lastChannelResponderRef.current[channelId];
+      const rotatedCandidates =
+        allCandidates.length > 1 && lastResponderId
+          ? allCandidates.filter((m) => m.id !== lastResponderId)
+          : allCandidates;
       const fallbackPeer = Object.values(PEER_PROFILES)[0];
       const responder =
-        candidates[Math.floor(Math.random() * candidates.length)] ??
+        rotatedCandidates[Math.floor(Math.random() * rotatedCandidates.length)] ??
         (fallbackPeer
           ? {
               id: fallbackPeer.id,
               name: fallbackPeer.name,
               role: fallbackPeer.role,
               avatar: fallbackPeer.avatar,
+              bio: fallbackPeer.bio,
+              location: fallbackPeer.location,
+              skills: fallbackPeer.skills,
             }
           : null);
 
       if (!responder) return;
+      lastChannelResponderRef.current[channelId] = responder.id;
 
       if (channelReplyTimersRef.current[channelId]) {
         window.clearTimeout(channelReplyTimersRef.current[channelId]);
+        delete channelReplyTimersRef.current[channelId];
       }
+
+      const reqKey = `ch:${channelId}`;
+      const seq = (replyRequestSeqRef.current[reqKey] ?? 0) + 1;
+      replyRequestSeqRef.current[reqKey] = seq;
 
       setChannelTypingById((prev) => ({
         ...prev,
@@ -858,14 +1068,31 @@ export default function App() {
         },
       }));
 
-      const replyDelayMs = 1250 + Math.floor(Math.random() * 400); // 1.25s–1.65s (< 2s)
-      channelReplyTimersRef.current[channelId] = window.setTimeout(() => {
-        const replyText = generateNestChannelReply(
-          content,
-          targetNest?.name ?? 'this Nest',
-          targetChannel?.name ?? 'general',
-          user.name.split(' ')[0] || 'friend'
-        );
+      const peerProfile = PEER_PROFILES[responder.id];
+      const recentMessages = [...existingChannelMessages, newMsg]
+        .slice(-6)
+        .map((m) => ({ sender: m.authorName, content: m.content }));
+      const previousReplies = existingChannelMessages
+        .filter((m) => m.authorId !== user.id)
+        .map((m) => m.content)
+        .slice(-8);
+
+      void requestUniquePeerReply({
+        kind: 'channel',
+        userText: content,
+        userName: user.name,
+        responderName: responder.name,
+        responderRole: responder.role,
+        responderBio: peerProfile?.bio ?? responder.bio,
+        responderLocation: peerProfile?.location ?? responder.location,
+        responderSkills: peerProfile?.skills ?? responder.skills,
+        nestName: targetNest?.name ?? 'this Nest',
+        channelName: targetChannel?.name ?? 'general',
+        recentMessages,
+        previousReplies,
+        usedReplies: usedRepliesRef.current,
+      }).then((replyText) => {
+        if (replyRequestSeqRef.current[reqKey] !== seq) return;
         const replyMsg: ChannelMessage = {
           id: `msg_reply_${Date.now()}`,
           channelId,
@@ -882,10 +1109,9 @@ export default function App() {
           ...prev,
           [channelId]: [...(prev[channelId] ?? []), replyMsg],
         }));
-        delete channelReplyTimersRef.current[channelId];
-      }, replyDelayMs);
+      });
     },
-    [activeNestId, nests, user]
+    [activeNestId, messagesByChannel, nests, user]
   );
 
   const handleToggleChannelReaction = useCallback(
@@ -949,11 +1175,16 @@ export default function App() {
         })
       );
 
-      // Schedule a fast (< 2s) contextual reply from the DM peer with jumping-dot drafting indicator
+      // Generate a unique, input-relevant peer reply with jumping-dot drafting indicator
       if (matchedThread) {
         if (dmReplyTimersRef.current[threadId]) {
           window.clearTimeout(dmReplyTimersRef.current[threadId]);
+          delete dmReplyTimersRef.current[threadId];
         }
+
+        const reqKey = `dm:${threadId}`;
+        const seq = (replyRequestSeqRef.current[reqKey] ?? 0) + 1;
+        replyRequestSeqRef.current[reqKey] = seq;
 
         setDmTypingByThread((prev) => ({
           ...prev,
@@ -964,14 +1195,33 @@ export default function App() {
           },
         }));
 
-        const replyDelayMs = 1150 + Math.floor(Math.random() * 450); // 1.15s–1.60s (< 2s)
-        dmReplyTimersRef.current[threadId] = window.setTimeout(() => {
-          const replyContent = generatePeerDmReply(
-            content,
-            matchedThread.peerName,
-            matchedThread.peerRole,
-            user.name.split(' ')[0] || 'there'
-          );
+        const peerProfile = PEER_PROFILES[matchedThread.peerId];
+        const recentMessages = [
+          ...matchedThread.messages.map((m) => ({
+            sender: m.senderName,
+            content: m.content,
+          })),
+          { sender: user.name, content },
+        ].slice(-6);
+        const previousReplies = matchedThread.messages
+          .filter((m) => m.senderId !== user.id)
+          .map((m) => m.content)
+          .slice(-8);
+
+        void requestUniquePeerReply({
+          kind: 'dm',
+          userText: content,
+          userName: user.name,
+          responderName: matchedThread.peerName,
+          responderRole: peerProfile?.role ?? matchedThread.peerRole,
+          responderBio: peerProfile?.bio,
+          responderLocation: peerProfile?.location,
+          responderSkills: peerProfile?.skills,
+          recentMessages,
+          previousReplies,
+          usedReplies: usedRepliesRef.current,
+        }).then((replyContent) => {
+          if (replyRequestSeqRef.current[reqKey] !== seq) return;
           setDmTypingByThread((prev) => ({ ...prev, [threadId]: null }));
           setDirectMessages((prev) =>
             prev.map((dm) => {
@@ -992,8 +1242,7 @@ export default function App() {
               };
             })
           );
-          delete dmReplyTimersRef.current[threadId];
-        }, replyDelayMs);
+        });
       }
     },
     [directMessages, user.id, user.name]
@@ -1529,7 +1778,7 @@ export default function App() {
       {/* Unified Aligned Body Shell: Left sidebar vertically aligned with Cronium logo */}
       <div
         className={`flex-1 w-full ${
-          activeSection === 'nests' ? 'max-w-[1316px]' : 'max-w-[1260px]'
+          activeSection === 'nests' ? 'max-w-[1324px]' : 'max-w-[1260px]'
         } mx-auto px-4 sm:px-6 py-5 flex items-start gap-6`}
       >
         {activeSection === 'profile' || activeSection === 'home' ? (

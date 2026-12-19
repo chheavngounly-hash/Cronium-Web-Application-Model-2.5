@@ -335,6 +335,112 @@ async function startServer() {
     }
   });
 
+  // Fast, unique, input-relevant peer replies for both Direct Messages and Nest Channels
+  app.post('/api/chat/reply', async (req: Request, res: Response) => {
+    const {
+      kind = 'dm',
+      userMessage,
+      userName = 'Jennies',
+      responderName,
+      responderRole,
+      responderBio,
+      responderLocation,
+      responderSkills,
+      nestName,
+      channelName,
+      recentMessages = [],
+      previousReplies = [],
+    } = req.body as {
+      kind?: 'dm' | 'channel';
+      userMessage?: string;
+      userName?: string;
+      responderName?: string;
+      responderRole?: string;
+      responderBio?: string;
+      responderLocation?: string;
+      responderSkills?: string[];
+      nestName?: string;
+      channelName?: string;
+      recentMessages?: Array<{ sender: string; content: string }>;
+      previousReplies?: string[];
+    };
+
+    if (!userMessage || typeof userMessage !== 'string' || !userMessage.trim()) {
+      res.status(400).json({ error: 'userMessage is required.' });
+      return;
+    }
+
+    try {
+      const ai = getGeminiClient();
+      const firstUser = String(userName || 'Jennies').split(' ')[0];
+      const historyBlock = Array.isArray(recentMessages) && recentMessages.length > 0
+        ? recentMessages
+            .slice(-6)
+            .map((m) => `${m.sender}: ${m.content}`)
+            .join('\n')
+        : '';
+      const avoidBlock = Array.isArray(previousReplies) && previousReplies.length > 0
+        ? previousReplies
+            .slice(-8)
+            .map((r) => `- "${r}"`)
+            .join('\n')
+        : '';
+
+      const systemInstruction = [
+        `You are ${responderName || 'a Cronium member'}, a real human professional (${responderRole || 'Builder'}${responderLocation ? `, based in ${responderLocation}` : ''}).`,
+        responderBio ? `Background: ${responderBio}` : '',
+        Array.isArray(responderSkills) && responderSkills.length > 0
+          ? `Areas you know well: ${responderSkills.slice(0, 4).join(', ')}.`
+          : '',
+        kind === 'channel'
+          ? `Context: You are replying inside the #${channelName || 'general'} channel of the "${nestName || 'Cronium'}" community Nest.`
+          : `Context: You are replying in a private 1-on-1 direct message chat with ${firstUser}.`,
+        'Rules:',
+        '- Directly answer, react to, or build on the exact thing the user just said.',
+        '- Sound completely natural, warm, and human—like a real friend/peer texting. Keep it to 1-2 short, specific sentences (12-38 words).',
+        '- Never use generic canned openers like "Great question!", "Love that update!", "Really appreciate you sharing that!", or "Count me in!"',
+        '- Vary your sentence structure, tone, and vocabulary every single time so no two replies sound alike.',
+        '- Output ONLY the plain reply text with no quotes, no speaker prefix, and no markdown formatting.',
+        avoidBlock ? `Do NOT repeat or closely echo any of these previous replies:\n${avoidBlock}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const prompt = [
+        historyBlock ? `Recent conversation:\n${historyBlock}` : '',
+        `Latest message from ${firstUser}: ${userMessage.trim()}`,
+        `Write ${responderName || 'your'}'s immediate, relevant reply:`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: 'minimal' },
+        store: false,
+      });
+
+      const reply = (interaction.output_text || '')
+        .trim()
+        .replace(/^["'“]+|["'”]+$/g, '')
+        .replace(new RegExp(`^${(responderName || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:\\s*`, 'i'), '')
+        .trim();
+
+      if (!reply) {
+        res.status(502).json({ error: 'Empty reply generated.' });
+        return;
+      }
+
+      res.json({ reply });
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to generate chat reply right now.';
+      res.status(500).json({ error: msg });
+    }
+  });
+
   if (isProduction) {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));

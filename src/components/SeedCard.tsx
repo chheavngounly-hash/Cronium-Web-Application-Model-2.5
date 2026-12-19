@@ -17,8 +17,6 @@ import {
   Sparkles,
   ThumbsUp,
   Trash2,
-  UserCheck,
-  UserPlus,
   Video,
   Volume2,
   VolumeX,
@@ -205,30 +203,6 @@ export function SeedCard({
                   >
                     {seed.authorName}
                   </button>
-
-                  {!isSelf && (
-                    <button
-                      type="button"
-                      onClick={() => onToggleFollow(seed.authorId, seed.authorName)}
-                      className={`inline-flex items-center gap-1 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                        isFollowingAuthor
-                          ? 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          : 'text-[#5B43F6] dark:text-[#818CF8] hover:text-[#432DD7]'
-                      }`}
-                    >
-                      {isFollowingAuthor ? (
-                        <>
-                          <UserCheck className="w-3.5 h-3.5" />
-                          <span>Following</span>
-                        </>
-                      ) : (
-                        <>
-                          <UserPlus className="w-3.5 h-3.5" />
-                          <span>+ Follow</span>
-                        </>
-                      )}
-                    </button>
-                  )}
                 </div>
 
                 <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">

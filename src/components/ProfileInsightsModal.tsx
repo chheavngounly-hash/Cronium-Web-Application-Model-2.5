@@ -297,10 +297,7 @@ export function ProfileInsightsModal({
 
             {/* Viewer Rows (Blurred until subscribed, interactive once unlocked) */}
             <div className="space-y-3">
-              {user.recentVisitors.slice(0, 3).map((visitor, idx) => {
-                const isFollowing = followedAuthorIds.some(
-                  (id) => id === visitor.id || visitor.name.toLowerCase().includes(id.replace('u_', ''))
-                );
+              {user.recentVisitors.slice(0, 3).map((visitor) => {
                 return (
                   <div
                     key={visitor.id}
@@ -336,23 +333,6 @@ export function ProfileInsightsModal({
                           {visitor.role} · {visitor.visitedAt}
                         </div>
                       </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      tabIndex={insightsSubscribed ? 0 : -1}
-                      onClick={() =>
-                        insightsSubscribed && onToggleFollow(visitor.id, visitor.name)
-                      }
-                      className={`h-8 px-3.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                        idx === 0 && !isFollowing
-                          ? 'bg-[#633BF5] text-white hover:bg-[#522EE6]'
-                          : isFollowing
-                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-                      }`}
-                    >
-                      {isFollowing ? 'Following' : 'Follow'}
                     </button>
                   </div>
                 );

@@ -151,45 +151,15 @@ export function CreateNestModal({
 
   const realPeers = useMemo(() => Object.values(PEER_PROFILES), []);
 
-  // Build rich matched peer pool starting with spotlight matched specialists + real Cronium peers
+  // Build rich matched peer pool directly from unique real Cronium peers
   const reviewPeers = useMemo<ReviewPeerEntry[]>(() => {
-    const firstAvatar = realPeers[0]?.avatar ?? '';
-    const secondAvatar = realPeers[1]?.avatar ?? '';
-    const thirdAvatar = realPeers[2]?.avatar ?? '';
-
-    const spotlight: ReviewPeerEntry[] = [
-      {
-        id: 'match_arjun',
-        name: 'Arjun Ferreira',
-        role: 'Cell Mapping Scientist',
-        avatar: realPeers[4]?.avatar ?? firstAvatar,
-        peerProfileId: realPeers[4]?.id,
-      },
-      {
-        id: 'match_tariq',
-        name: 'Dr. Tariq Mendoza',
-        role: 'Smart Lab Robotics Builder',
-        avatar: realPeers[1]?.avatar ?? secondAvatar,
-        peerProfileId: realPeers[1]?.id,
-      },
-      {
-        id: 'match_nikhil',
-        name: 'Nikhil Caldwell',
-        role: '3D Molecular Imaging Lead',
-        avatar: realPeers[2]?.avatar ?? thirdAvatar,
-        peerProfileId: realPeers[2]?.id,
-      },
-    ];
-
-    const extraReal = realPeers.map((p) => ({
+    return realPeers.map((p) => ({
       id: `peer_${p.id}`,
       name: p.name,
       role: p.role,
       avatar: p.avatar,
       peerProfileId: p.id,
     }));
-
-    return [...spotlight, ...extraReal];
   }, [realPeers]);
 
   // Display counts matching the 51 unlocked / 77 total matched peer model when Auto-invite is enabled

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bot,
   Check,
@@ -28,7 +29,6 @@ import {
   X,
 } from 'lucide-react';
 import { getNestIcebreakers } from '../data/channelConversations';
-import { PEER_PROFILES } from '../data/croniumData';
 import type {
   ChannelMessage,
   DirectMessageThread,
@@ -38,6 +38,7 @@ import type {
 } from '../types/cronium';
 import { Avatar } from './Avatar';
 import { EventsPanel } from './EventsPanel';
+import { NestProfileModal } from './NestProfileModal';
 import { ScallopedVerifyBadge } from './ScallopedVerifyBadge';
 
 interface NestsViewProps {
@@ -74,7 +75,10 @@ interface NestsViewProps {
   onToggleFollowAuthor: (authorId: string, authorName: string) => void;
   onSendChannelMessage: (channelId: string, content: string) => void;
   onToggleChannelReaction: (channelId: string, messageId: string, emoji: string) => void;
-  onUpdateNest: (nestId: string, patch: Partial<Pick<Nest, 'name' | 'description'>>) => void;
+  onUpdateNest: (
+    nestId: string,
+    patch: Partial<Pick<Nest, 'name' | 'description' | 'coverImage'>>
+  ) => void;
   onInviteMemberToNest: (nestId: string, peerId: string) => void;
   onCreateSubNest: (parentNest: Nest, subName: string, memberIds: string[]) => void;
   onOpenRustMatcher: () => void;
@@ -136,13 +140,11 @@ export function NestsView({
     }
   });
 
-  // Nest options menu, Settings, Invite People, and Sub-Nest modals
+  // Nest options menu, Nest Profile modal, and Sub-Nest modal
   const [nestMenuOpen, setNestMenuOpen] = useState(false);
-  const [nestSettingsOpen, setNestSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<'about' | 'invite' | 'subnest'>('about');
-  const [editNestName, setEditNestName] = useState('');
-  const [editNestDesc, setEditNestDesc] = useState('');
-  const [inviteSearch, setInviteSearch] = useState('');
+  const [nestProfileOpen, setNestProfileOpen] = useState(false);
+  const [nestProfileFocus, setNestProfileFocus] = useState<'top' | 'invite'>('top');
+  const [subNestModalOpen, setSubNestModalOpen] = useState(false);
   const [subNestName, setSubNestName] = useState('');
   const [subNestMemberIds, setSubNestMemberIds] = useState<string[]>([]);
 
@@ -169,7 +171,7 @@ export function NestsView({
 
   // Members filter state
   const [memberSearch, setMemberSearch] = useState('');
-  const [memberFilter, setMemberFilter] = useState<'all' | 'online' | 'verified' | 'open'>('all');
+  const [memberFilter, setMemberFilter] = useState<'all' | 'online' | 'verified'>('all');
   const [expandedMemberSkills, setExpandedMemberSkills] = useState<Record<string, boolean>>({});
 
   const activeNest = nests.find((n) => n.id === activeNestId) ?? nests[0];
@@ -220,20 +222,6 @@ export function NestsView({
     setComposerEmojiOpen(false);
   };
 
-  const invitablePeers = useMemo(() => {
-    const existingIds = new Set(activeNest.members.map((m) => m.id));
-    const q = inviteSearch.trim().toLowerCase();
-    return Object.values(PEER_PROFILES).filter((p) => {
-      if (existingIds.has(p.id)) return false;
-      if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.role.toLowerCase().includes(q) ||
-        p.location.toLowerCase().includes(q)
-      );
-    });
-  }, [activeNest.members, inviteSearch]);
-
   const activeDmTyping = activeDm ? dmTypingByThread?.[activeDm.id] ?? null : null;
   const activeChannelTyping = channelTypingById?.[activeChannel.id] ?? null;
 
@@ -266,9 +254,6 @@ export function NestsView({
     return activeNest.members.filter((m) => {
       if (memberFilter === 'online' && !m.active) return false;
       if (memberFilter === 'verified' && !m.verified) return false;
-      if (memberFilter === 'open' && (m.id === user.id || followedAuthorIds.includes(m.id))) {
-        return false;
-      }
       if (!q) return true;
       return (
         m.name.toLowerCase().includes(q) ||
@@ -278,35 +263,28 @@ export function NestsView({
         m.skills.some((s) => s.toLowerCase().includes(q))
       );
     });
-  }, [activeNest.members, memberFilter, memberSearch, followedAuthorIds, user.id]);
+  }, [activeNest.members, memberFilter, memberSearch]);
 
   const onlineMembersCount = activeNest.members.filter((m) => m.active).length;
 
-  const openNestSettings = (tab: 'about' | 'invite' | 'subnest') => {
-    setEditNestName(activeNest.name);
-    setEditNestDesc(activeNest.description);
-    setSubNestName(`${activeNest.name.split(' ')[0]} Builders Circle`);
-    setSubNestMemberIds(activeNest.members.slice(0, 3).map((m) => m.id));
-    setSettingsTab(tab);
+  const openNestProfile = (focus: 'top' | 'invite' = 'top') => {
+    setNestProfileFocus(focus);
     setNestMenuOpen(false);
-    setNestSettingsOpen(true);
+    setNestProfileOpen(true);
   };
 
-  const handleSaveNestSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editNestName.trim()) return;
-    onUpdateNest(activeNest.id, {
-      name: editNestName.trim(),
-      description: editNestDesc.trim() || activeNest.description,
-    });
-    setNestSettingsOpen(false);
+  const openSubNestModal = () => {
+    setSubNestName(`${activeNest.name.split(' ')[0]} Builders Circle`);
+    setSubNestMemberIds(activeNest.members.slice(0, 3).map((m) => m.id));
+    setNestMenuOpen(false);
+    setSubNestModalOpen(true);
   };
 
   const handleCreateSubNestSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!subNestName.trim()) return;
     onCreateSubNest(activeNest, subNestName.trim(), subNestMemberIds);
-    setNestSettingsOpen(false);
+    setSubNestModalOpen(false);
   };
 
   const handleSendMessage = (e: React.FormEvent) => {
@@ -340,7 +318,7 @@ export function NestsView({
 
   return (
     <>
-      <section className="view-enter flex-1 min-w-0 w-full max-w-[564px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs flex flex-col h-[calc(100vh-6.75rem)] min-h-[660px] max-h-[820px]">
+      <section className="view-enter flex-1 min-w-0 w-full max-w-[580px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs flex flex-col h-[calc(100vh-6.75rem)] min-h-[660px] max-h-[820px]">
         {eventsViewOpen ? (
           <EventsPanel
             nests={nests}
@@ -804,8 +782,13 @@ export function NestsView({
           <div className="flex flex-col h-full">
             {/* Top Nest Header */}
             <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-900 shrink-0 ring-1 ring-slate-200 dark:ring-slate-700">
+              <button
+                type="button"
+                onClick={() => openNestProfile('top')}
+                title="View Nest profile, media & invites"
+                className="flex items-center gap-3 min-w-0 text-left group rounded-2xl -ml-1.5 pl-1.5 pr-2 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-900 shrink-0 ring-1 ring-slate-200 dark:ring-slate-700 group-hover:ring-[#5B43F6]/50 transition-all">
                   {activeNest.coverImage ? (
                     <img
                       src={activeNest.coverImage}
@@ -823,7 +806,7 @@ export function NestsView({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <h1 className="text-[15px] font-extrabold text-slate-900 dark:text-white truncate">
+                  <h1 className="text-[15px] font-extrabold text-slate-900 dark:text-white group-hover:text-[#5B43F6] dark:group-hover:text-[#818CF8] transition-colors truncate">
                     {activeNest.name}
                   </h1>
                   <div className="flex items-center gap-1.5 text-xs">
@@ -836,7 +819,7 @@ export function NestsView({
                     </span>
                   </div>
                 </div>
-              </div>
+              </button>
 
               <div className="flex items-center gap-1.5 shrink-0">
                 {/* Segmented Chat | Members Toggle */}
@@ -901,15 +884,15 @@ export function NestsView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => openNestSettings('about')}
+                        onClick={() => openNestProfile('top')}
                         className="w-full px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold flex items-center gap-2 cursor-pointer"
                       >
                         <Settings className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Nest Settings</span>
+                        <span>Nest Profile & Settings</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => openNestSettings('invite')}
+                        onClick={() => openNestProfile('invite')}
                         className="w-full px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold flex items-center gap-2 cursor-pointer"
                       >
                         <UserPlus className="w-3.5 h-3.5 text-[#5B43F6]" />
@@ -917,7 +900,7 @@ export function NestsView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => openNestSettings('subnest')}
+                        onClick={openSubNestModal}
                         className="w-full px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold flex items-center gap-2 cursor-pointer"
                       >
                         <GitBranch className="w-3.5 h-3.5 text-[#5B43F6]" />
@@ -1220,13 +1203,13 @@ export function NestsView({
               /* NEST MEMBERS DIRECTORY */
               <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4 bg-white dark:bg-slate-900">
                 <div className="relative flex items-center">
-                  <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
+                  <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
                   <input
                     type="text"
                     value={memberSearch}
                     onChange={(e) => setMemberSearch(e.target.value)}
                     placeholder="Search by name, role, company, or skill..."
-                    className="w-full h-11 pl-10 pr-12 rounded-full bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6]"
+                    className="w-full h-11 pl-10 pr-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6]"
                   />
                   <button
                     type="button"
@@ -1244,7 +1227,6 @@ export function NestsView({
                     { id: 'all' as const, label: `All (${activeNest.members.length})` },
                     { id: 'online' as const, label: `Online (${onlineMembersCount})` },
                     { id: 'verified' as const, label: 'Verified' },
-                    { id: 'open' as const, label: 'Open to Follow' },
                   ].map((pill) => {
                     const active = memberFilter === pill.id;
                     return (
@@ -1289,7 +1271,6 @@ export function NestsView({
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-2">
                     {filteredMembers.map((member) => {
-                      const isFollowing = followedAuthorIds.includes(member.id);
                       const isSelf = member.id === user.id;
                       const showAllSkills = !!expandedMemberSkills[member.id];
                       const visibleSkills = showAllSkills
@@ -1395,33 +1376,11 @@ export function NestsView({
                           </div>
 
                           {!isSelf && (
-                            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2.5">
-                              <button
-                                type="button"
-                                onClick={() => onToggleFollowAuthor(member.id, member.name)}
-                                className={`h-10 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                                  isFollowing
-                                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700'
-                                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-[#5B43F6]'
-                                }`}
-                              >
-                                {isFollowing ? (
-                                  <>
-                                    <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                    <span>Following</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <UserPlus className="w-3.5 h-3.5 text-[#5B43F6] dark:text-[#818CF8]" />
-                                    <span>Follow</span>
-                                  </>
-                                )}
-                              </button>
-
+                            <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
                               <button
                                 type="button"
                                 onClick={() => handleMessageMember(member)}
-                                className="h-10 rounded-full bg-[#6338F6] hover:bg-[#5228E4] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                                className="w-full h-10 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_4px_14px_rgba(124,58,237,0.28)] transition-colors cursor-pointer"
                               >
                                 <MessageCircle className="w-3.5 h-3.5" />
                                 <span>Message</span>
@@ -1439,216 +1398,112 @@ export function NestsView({
         )}
       </section>
 
-      {/* NEST SETTINGS / INVITE PEOPLE / CREATE SUB-NEST MODAL */}
-      {nestSettingsOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Nest settings"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
-          onClick={() => setNestSettingsOpen(false)}
-        >
+      {/* CLICKABLE NEST PROFILE MODAL */}
+      <NestProfileModal
+        open={nestProfileOpen}
+        nest={activeNest}
+        initialFocus={nestProfileFocus}
+        onClose={() => setNestProfileOpen(false)}
+        onUpdateNest={onUpdateNest}
+        onInviteMemberToNest={onInviteMemberToNest}
+      />
+
+      {/* CREATE SUB-NEST MODAL */}
+      {subNestModalOpen &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xl view-enter"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create Sub-Nest"
+            className="fixed inset-0 z-50 flex items-start justify-center pt-10 sm:pt-16 p-4 bg-slate-950/55 backdrop-blur-[2px] overflow-y-auto"
+            onClick={() => setSubNestModalOpen(false)}
           >
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                {activeNest.name}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setNestSettingsOpen(false)}
-                className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="px-5 pt-3 flex items-center gap-1.5 border-b border-slate-100 dark:border-slate-800 pb-3">
-              {([
-                { id: 'about', label: 'Nest Settings' },
-                { id: 'invite', label: 'Invite People' },
-                { id: 'subnest', label: 'Create Sub-Nest' },
-              ] as const).map((t) => (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xl"
+            >
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  Create Sub-Nest
+                </h2>
                 <button
-                  key={t.id}
                   type="button"
-                  onClick={() => setSettingsTab(t.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                    settingsTab === t.id
-                      ? 'bg-[#5B43F6] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
+                  onClick={() => setSubNestModalOpen(false)}
+                  className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer"
                 >
-                  {t.label}
+                  <X className="w-4 h-4" />
                 </button>
-              ))}
-            </div>
-
-            <div className="p-5 max-h-[70vh] overflow-y-auto">
-              {settingsTab === 'about' && (
-                <form onSubmit={handleSaveNestSettings} className="space-y-3.5">
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Nest Name
-                    </label>
-                    <input
-                      type="text"
-                      value={editNestName}
-                      onChange={(e) => setEditNestName(e.target.value)}
-                      className="w-full h-10 px-3.5 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                      About
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={editNestDesc}
-                      onChange={(e) => setEditNestDesc(e.target.value)}
-                      className="w-full p-3 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white resize-none"
-                    />
-                  </div>
-                  <div className="flex justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setNestSettingsOpen(false)}
-                      className="h-9 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="h-9 px-4 rounded-xl bg-[#5B43F6] hover:bg-[#4A32E5] text-white text-xs font-bold cursor-pointer"
-                    >
-                      Save Changes
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {settingsTab === 'invite' && (
-                <div className="space-y-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Add anyone to this Nest, even outside shared interests.
-                  </p>
+              </div>
+              <form onSubmit={handleCreateSubNestSubmit} className="p-5 space-y-3.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Spin off a focused group or project from {activeNest.name}.
+                </p>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    New Sub-Nest Name
+                  </label>
                   <input
                     type="text"
-                    value={inviteSearch}
-                    onChange={(e) => setInviteSearch(e.target.value)}
-                    placeholder="Search people by name, role, or city..."
-                    className="w-full h-9 px-3 rounded-xl bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400"
+                    required
+                    value={subNestName}
+                    onChange={(e) => setSubNestName(e.target.value)}
+                    className="w-full h-10 px-3.5 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white"
                   />
-                  <div className="space-y-2">
-                    {invitablePeers.length === 0 ? (
-                      <p className="text-xs text-slate-500 py-4 text-center">
-                        Everyone matching this search is already in this Nest!
-                      </p>
-                    ) : (
-                      invitablePeers.slice(0, 6).map((peer) => (
-                        <div
-                          key={peer.id}
-                          className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2.5"
+                </div>
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    People to Include
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {activeNest.members.slice(0, 6).map((m) => {
+                      const included = subNestMemberIds.includes(m.id);
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() =>
+                            setSubNestMemberIds((prev) =>
+                              prev.includes(m.id)
+                                ? prev.filter((id) => id !== m.id)
+                                : [...prev, m.id]
+                            )
+                          }
+                          className={`p-2 rounded-xl border flex items-center gap-2 text-left text-xs cursor-pointer ${
+                            included
+                              ? 'border-[#5B43F6] bg-indigo-50/60 dark:bg-indigo-950/40'
+                              : 'border-slate-200 dark:border-slate-800'
+                          }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <Avatar name={peer.name} src={peer.avatar} size="sm" shape="circle" />
-                            <div className="min-w-0">
-                              <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                {peer.name}
-                              </div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                {peer.role} · {peer.location}
-                              </div>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => onInviteMemberToNest(activeNest.id, peer.id)}
-                            className="h-8 px-3 rounded-full bg-[#5B43F6] hover:bg-[#4A32E5] text-white text-xs font-bold shrink-0 cursor-pointer"
-                          >
-                            Invite
-                          </button>
-                        </div>
-                      ))
-                    )}
+                          <Avatar name={m.name} src={m.avatar} size="xs" shape="circle" />
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate flex-1">
+                            {m.name}
+                          </span>
+                          {included && <Check className="w-3.5 h-3.5 text-[#5B43F6]" />}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              )}
-
-              {settingsTab === 'subnest' && (
-                <form onSubmit={handleCreateSubNestSubmit} className="space-y-3.5">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Spin off a focused group or project from {activeNest.name}.
-                  </p>
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                      New Sub-Nest Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={subNestName}
-                      onChange={(e) => setSubNestName(e.target.value)}
-                      className="w-full h-10 px-3.5 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                      People to Include
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      {activeNest.members.slice(0, 6).map((m) => {
-                        const included = subNestMemberIds.includes(m.id);
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() =>
-                              setSubNestMemberIds((prev) =>
-                                prev.includes(m.id)
-                                  ? prev.filter((id) => id !== m.id)
-                                  : [...prev, m.id]
-                              )
-                            }
-                            className={`p-2 rounded-xl border flex items-center gap-2 text-left text-xs cursor-pointer ${
-                              included
-                                ? 'border-[#5B43F6] bg-indigo-50/60 dark:bg-indigo-950/40'
-                                : 'border-slate-200 dark:border-slate-800'
-                            }`}
-                          >
-                            <Avatar name={m.name} src={m.avatar} size="xs" shape="circle" />
-                            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate flex-1">
-                              {m.name}
-                            </span>
-                            {included && <Check className="w-3.5 h-3.5 text-[#5B43F6]" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setNestSettingsOpen(false)}
-                      className="h-9 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="h-9 px-4 rounded-xl bg-[#5B43F6] hover:bg-[#4A32E5] text-white text-xs font-bold cursor-pointer"
-                    >
-                      Create Sub-Nest
-                    </button>
-                  </div>
-                </form>
-              )}
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setSubNestModalOpen(false)}
+                    className="h-9 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="h-9 px-4 rounded-xl bg-[#5B43F6] hover:bg-[#4A32E5] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Create Sub-Nest
+                  </button>
+                </div>
+              </form>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* END-TO-END ENCRYPTION VERIFICATION SHEET (Prototype DM Flow) */}
       {e2eeModalOpen && activeDm && (

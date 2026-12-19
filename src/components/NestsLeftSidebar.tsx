@@ -101,18 +101,24 @@ export function NestsLeftSidebar({
 
   const sidebarCard = (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xs space-y-5">
-      {/* Top Action Row: Grey Events Pill & Create a Nest Pill */}
+      {/* Top Action Row: White Events Pill (turns purple when active) & Create a Nest Pill */}
       <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
           onClick={handlePickEvents}
           className={`h-10 px-3 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-2 border transition-all cursor-pointer ${
             isInNests && eventsViewOpen
-              ? 'bg-[#E2E5EC] dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white ring-1 ring-slate-300/80 dark:ring-slate-600'
-              : 'bg-[#ECEEF3] hover:bg-[#E2E5EC] dark:bg-slate-800/90 dark:hover:bg-slate-800 border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200'
+              ? 'bg-gradient-to-r from-[#6D3DF7] to-[#5B3CF5] border-transparent text-white shadow-[0_6px_16px_rgba(91,60,245,0.28)]'
+              : 'bg-white hover:bg-[#FAF9FF] dark:bg-slate-900 dark:hover:bg-slate-800 border-slate-200/90 dark:border-slate-700 hover:border-[#6338F6]/50 text-slate-800 dark:text-white shadow-[0_2px_8px_rgba(15,23,42,0.03)]'
           }`}
         >
-          <Calendar className="w-4 h-4 shrink-0" />
+          <Calendar
+            className={`w-4 h-4 shrink-0 ${
+              isInNests && eventsViewOpen
+                ? 'text-white'
+                : 'text-[#5B43F6] dark:text-[#A5B4FC]'
+            }`}
+          />
           <span className="truncate">Events</span>
         </button>
 
@@ -129,15 +135,15 @@ export function NestsLeftSidebar({
         </button>
       </div>
 
-      {/* Rounded Grey Search Pill + Soft Lavender AI Star Icon Button */}
+      {/* Rounded White Search Pill + Soft Lavender AI Star Icon Button */}
       <div className="relative flex items-center">
-        <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
+        <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
         <input
           type="text"
           value={directorySearch}
           onChange={(e) => setDirectorySearch(e.target.value)}
           placeholder="Search Nests, people, or topics..."
-          className="w-full h-11 pl-10 pr-12 rounded-full bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6] transition-all"
+          className="w-full h-11 pl-10 pr-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6] transition-all"
         />
         <button
           type="button"

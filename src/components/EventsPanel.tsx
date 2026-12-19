@@ -74,12 +74,12 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     modeBadgeLabel: 'Online',
     detailModeLabel: 'Live Session',
     coverImage:
-      'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1000&q=80',
+      '/src/assets/images/fresh/cover_henrik.jpg',
     baseAttending: 120,
     tags: ['#AI Workshop', '#Hands-On'],
-    hostId: 'u_benoit',
-    hostName: 'Dr. Marcus Vance',
-    hostAvatar: PEER_PROFILES.u_benoit?.avatar ?? '',
+    hostId: 'u_henrik',
+    hostName: PEER_PROFILES.u_henrik?.name ?? 'Henrik Solberg',
+    hostAvatar: PEER_PROFILES.u_henrik?.avatar ?? '',
     overviewShort:
       'Join fellow AI builders for a practical evening workshop covering simple ways to speed up model training, avoid common bottlenecks, and test your code live together.',
     overviewExtra:
@@ -92,17 +92,17 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       {
         time: '6:30 PM',
         title: 'Making Large AI Models Train Faster',
-        speakerId: 'u_benoit',
-        speakerName: 'Dr. Marcus Vance',
-        speakerAvatar: PEER_PROFILES.u_benoit?.avatar,
+        speakerId: 'u_henrik',
+        speakerName: PEER_PROFILES.u_henrik?.name ?? 'Henrik Solberg',
+        speakerAvatar: PEER_PROFILES.u_henrik?.avatar,
         speakerRoleBadge: 'Host',
       },
       {
         time: '7:15 PM',
         title: 'Hands-On Coding: Speeding Up Your First Model',
-        speakerId: 'u_chloe',
-        speakerName: 'Anna San',
-        speakerAvatar: PEER_PROFILES.u_chloe?.avatar,
+        speakerId: 'u_marisol',
+        speakerName: PEER_PROFILES.u_marisol?.name ?? 'Marisol Delgado',
+        speakerAvatar: PEER_PROFILES.u_marisol?.avatar,
         speakerRoleBadge: 'Workshop Lead',
       },
       {
@@ -114,9 +114,9 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     venueTitle: 'Cronium Live Room & Google Meet',
     venueUrl: 'cronium.live/fsdp2-triton-sprint',
     attendeeAvatars: [
-      { name: 'Dr. Marcus Vance', avatar: PEER_PROFILES.u_benoit?.avatar },
-      { name: 'Anna San', avatar: PEER_PROFILES.u_chloe?.avatar },
-      { name: 'Hiroshi Tanaka', avatar: PEER_PROFILES.u_hiroshi?.avatar },
+      { name: PEER_PROFILES.u_henrik?.name ?? 'Henrik Solberg', avatar: PEER_PROFILES.u_henrik?.avatar },
+      { name: PEER_PROFILES.u_marisol?.name ?? 'Marisol Delgado', avatar: PEER_PROFILES.u_marisol?.avatar },
+      { name: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner', avatar: PEER_PROFILES.u_tobias?.avatar },
     ],
   },
   {
@@ -132,12 +132,12 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     modeBadgeLabel: 'Hybrid',
     detailModeLabel: 'Hybrid Live',
     coverImage:
-      'https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1000&q=80',
+      '/src/assets/images/fresh/cover_sooyeon.jpg',
     baseAttending: 86,
     tags: ['#Demo Day', '#AI Tools'],
-    hostId: 'u_elena',
-    hostName: 'Elena Rostova',
-    hostAvatar: PEER_PROFILES.u_elena?.avatar ?? '',
+    hostId: 'u_sooyeon',
+    hostName: PEER_PROFILES.u_sooyeon?.name ?? 'Sooyeon Park',
+    hostAvatar: PEER_PROFILES.u_sooyeon?.avatar ?? '',
     overviewShort:
       'Watch builders demo real everyday AI assistants in 5-minute lightning slots—no slide decks, just live walkthroughs, honest feedback, and friendly networking.',
     overviewExtra:
@@ -150,17 +150,17 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       {
         time: '5:00 PM',
         title: 'Welcome & Everyday AI Showcase Kickoff',
-        speakerId: 'u_elena',
-        speakerName: 'Elena Rostova',
-        speakerAvatar: PEER_PROFILES.u_elena?.avatar,
+        speakerId: 'u_sooyeon',
+        speakerName: PEER_PROFILES.u_sooyeon?.name ?? 'Sooyeon Park',
+        speakerAvatar: PEER_PROFILES.u_sooyeon?.avatar,
         speakerRoleBadge: 'Host',
       },
       {
         time: '5:30 PM',
         title: 'Lightning Live Demos: 6 Community Builds',
-        speakerId: 'u_liam',
-        speakerName: 'Liam Chen',
-        speakerAvatar: PEER_PROFILES.u_liam?.avatar,
+        speakerId: 'u_rohan',
+        speakerName: PEER_PROFILES.u_rohan?.name ?? 'Rohan Deshmukh',
+        speakerAvatar: PEER_PROFILES.u_rohan?.avatar,
         speakerRoleBadge: 'Demo Lead',
       },
       {
@@ -172,9 +172,9 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     venueTitle: 'Cronium Live Room & SF Builders Loft',
     venueUrl: 'cronium.live/ai-assistants-demo-day',
     attendeeAvatars: [
-      { name: 'Elena Rostova', avatar: PEER_PROFILES.u_elena?.avatar },
-      { name: 'Priya Patel', avatar: PEER_PROFILES.u_priya?.avatar },
-      { name: 'Liam Chen', avatar: PEER_PROFILES.u_liam?.avatar },
+      { name: PEER_PROFILES.u_sooyeon?.name ?? 'Sooyeon Park', avatar: PEER_PROFILES.u_sooyeon?.avatar },
+      { name: PEER_PROFILES.u_marta?.name ?? 'Marta Zielinska', avatar: PEER_PROFILES.u_marta?.avatar },
+      { name: PEER_PROFILES.u_rohan?.name ?? 'Rohan Deshmukh', avatar: PEER_PROFILES.u_rohan?.avatar },
     ],
   },
   {
@@ -190,12 +190,12 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     modeBadgeLabel: 'Austin',
     detailModeLabel: 'In-Person',
     coverImage:
-      'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=1000&q=80',
+      '/src/assets/images/fresh/cover_claire.jpg',
     baseAttending: 38,
     tags: ['#Coffee Chat', '#Open Source'],
-    hostId: 'u_zara',
-    hostName: 'Zara Al-Mansoor',
-    hostAvatar: PEER_PROFILES.u_zara?.avatar ?? '',
+    hostId: 'u_claire',
+    hostName: PEER_PROFILES.u_claire?.name ?? 'Claire Beaumont',
+    hostAvatar: PEER_PROFILES.u_claire?.avatar ?? '',
     overviewShort:
       'Bring your laptop, notebook, or weekend side project for two calm hours of focused coworking, friendly check-ins, and great local pour-over coffee.',
     overviewExtra:
@@ -208,9 +208,9 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       {
         time: '9:30 AM',
         title: 'Coffee Grab & 1-Minute Hello Circle',
-        speakerId: 'u_zara',
-        speakerName: 'Zara Al-Mansoor',
-        speakerAvatar: PEER_PROFILES.u_zara?.avatar,
+        speakerId: 'u_claire',
+        speakerName: PEER_PROFILES.u_claire?.name ?? 'Claire Beaumont',
+        speakerAvatar: PEER_PROFILES.u_claire?.avatar,
         speakerRoleBadge: 'Host',
       },
       {
@@ -221,18 +221,18 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       {
         time: '11:15 AM',
         title: 'Show & Tell: Small Wins Wrap-Up',
-        speakerId: 'u_hiroshi',
-        speakerName: 'Dr. Hiroshi Tanaka',
-        speakerAvatar: PEER_PROFILES.u_hiroshi?.avatar,
+        speakerId: 'u_tobias',
+        speakerName: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner',
+        speakerAvatar: PEER_PROFILES.u_tobias?.avatar,
         speakerRoleBadge: 'Community Lead',
       },
     ],
     venueTitle: 'Houndstooth Coffee Patio · Austin, TX',
     venueUrl: 'cronium.live/austin-builders-coffee',
     attendeeAvatars: [
-      { name: 'Zara Al-Mansoor', avatar: PEER_PROFILES.u_zara?.avatar },
-      { name: 'Dr. Hiroshi Tanaka', avatar: PEER_PROFILES.u_hiroshi?.avatar },
-      { name: 'Chloe Mansour', avatar: PEER_PROFILES.u_chloe?.avatar },
+      { name: PEER_PROFILES.u_claire?.name ?? 'Claire Beaumont', avatar: PEER_PROFILES.u_claire?.avatar },
+      { name: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner', avatar: PEER_PROFILES.u_tobias?.avatar },
+      { name: PEER_PROFILES.u_marisol?.name ?? 'Marisol Delgado', avatar: PEER_PROFILES.u_marisol?.avatar },
     ],
   },
   {
@@ -248,12 +248,12 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     modeBadgeLabel: 'Online',
     detailModeLabel: 'Live Session',
     coverImage:
-      'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=1000&q=80',
+      '/src/assets/images/fresh/cover_rohan.jpg',
     baseAttending: 64,
     tags: ['#Robotics', '#Makers'],
-    hostId: 'u_hiroshi',
-    hostName: 'Dr. Hiroshi Tanaka',
-    hostAvatar: PEER_PROFILES.u_hiroshi?.avatar ?? '',
+    hostId: 'u_tobias',
+    hostName: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner',
+    hostAvatar: PEER_PROFILES.u_tobias?.avatar ?? '',
     overviewShort:
       'Point your webcam at whatever is on your workbench—from tiny sensor kits and cardboard prototypes to 3D-printed arms—and swap friendly tips with fellow makers.',
     overviewExtra:
@@ -266,17 +266,17 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       {
         time: '11:00 AM',
         title: 'Workbench Tour & Starter Kit Walkthrough',
-        speakerId: 'u_hiroshi',
-        speakerName: 'Dr. Hiroshi Tanaka',
-        speakerAvatar: PEER_PROFILES.u_hiroshi?.avatar,
+        speakerId: 'u_tobias',
+        speakerName: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner',
+        speakerAvatar: PEER_PROFILES.u_tobias?.avatar,
         speakerRoleBadge: 'Host',
       },
       {
         time: '11:40 AM',
         title: 'Community Prototype Spotlights',
-        speakerId: 'u_priya',
-        speakerName: 'Priya Patel',
-        speakerAvatar: PEER_PROFILES.u_priya?.avatar,
+        speakerId: 'u_marta',
+        speakerName: PEER_PROFILES.u_marta?.name ?? 'Marta Zielinska',
+        speakerAvatar: PEER_PROFILES.u_marta?.avatar,
         speakerRoleBadge: 'Maker Lead',
       },
       {
@@ -288,9 +288,9 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     venueTitle: 'Cronium Live Room #2',
     venueUrl: 'cronium.live/open-hardware-sunday',
     attendeeAvatars: [
-      { name: 'Dr. Hiroshi Tanaka', avatar: PEER_PROFILES.u_hiroshi?.avatar },
-      { name: 'Priya Patel', avatar: PEER_PROFILES.u_priya?.avatar },
-      { name: 'Elena Rostova', avatar: PEER_PROFILES.u_elena?.avatar },
+      { name: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner', avatar: PEER_PROFILES.u_tobias?.avatar },
+      { name: PEER_PROFILES.u_marta?.name ?? 'Marta Zielinska', avatar: PEER_PROFILES.u_marta?.avatar },
+      { name: PEER_PROFILES.u_sooyeon?.name ?? 'Sooyeon Park', avatar: PEER_PROFILES.u_sooyeon?.avatar },
     ],
   },
 ];
@@ -472,7 +472,7 @@ export function EventsPanel({
       venueUrl: `cronium.live/${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 26)}`,
       attendeeAvatars: [
         { name: user.name, avatar: user.avatar },
-        { name: 'Elena Rostova', avatar: PEER_PROFILES.u_elena?.avatar },
+        { name: PEER_PROFILES.u_sooyeon?.name ?? 'Sooyeon Park', avatar: PEER_PROFILES.u_sooyeon?.avatar },
       ],
     };
     setEvents((prev) => [created, ...prev]);
@@ -491,15 +491,15 @@ export function EventsPanel({
 
     return (
       <div className="flex flex-col h-full bg-white dark:bg-slate-900">
-        {/* Top Bar: Back arrow, centered Community pill, Share button */}
-        <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+        {/* Top Bar: Back arrow, centered Community pill, Share button (slightly smaller) */}
+        <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setSelectedEventId(null)}
             aria-label="Back to all events"
-            className="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
           >
-            <ArrowLeft className="w-4.5 h-4.5" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
 
           <button
@@ -508,7 +508,7 @@ export function EventsPanel({
               onCloseEventsView();
               onSelectNest(selectedEvent.nestId);
             }}
-            className="px-4 py-1.5 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-[#6338F6]/50 text-xs font-bold text-slate-900 dark:text-white truncate max-w-[240px] transition-colors cursor-pointer"
+            className="px-3 py-1 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-[#6338F6]/50 text-[11.5px] font-bold text-slate-900 dark:text-white truncate max-w-[220px] transition-colors cursor-pointer"
           >
             {selectedEvent.communityName}
           </button>
@@ -518,12 +518,12 @@ export function EventsPanel({
             onClick={() => handleCopyEventLink(selectedEvent)}
             aria-label="Share event link"
             title={copiedNotice ? 'Link copied!' : 'Share event'}
-            className="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
           >
             {copiedNotice ? (
-              <Check className="w-4 h-4 text-emerald-600" />
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
             ) : (
-              <Share2 className="w-4 h-4" />
+              <Share2 className="w-3.5 h-3.5" />
             )}
           </button>
         </div>
@@ -566,46 +566,46 @@ export function EventsPanel({
         )}
 
         {/* Scrollable Event Details Body */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-5">
-          {/* Hero Cover Banner with Date Badge + Live Session Badge */}
-          <div className="relative h-48 sm:h-52 w-full rounded-2xl overflow-hidden bg-slate-900">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-3.5 space-y-4">
+          {/* Hero Cover Banner with Date Badge + Live Session Badge (slightly smaller) */}
+          <div className="relative h-36 sm:h-40 w-full rounded-2xl overflow-hidden bg-slate-900">
             <img
               src={selectedEvent.coverImage}
               alt={selectedEvent.title}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
             />
-            <div className="absolute top-3 left-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs px-3 py-1.5 text-center shadow-sm leading-tight">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="absolute top-2.5 left-2.5 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs px-2.5 py-1 text-center shadow-sm leading-tight">
+              <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {selectedEvent.dayShort}
               </div>
-              <div className="text-[20px] font-extrabold text-slate-900 dark:text-white leading-none my-0.5 tabular-nums">
+              <div className="text-[17px] font-extrabold text-slate-900 dark:text-white leading-none my-0.5 tabular-nums">
                 {selectedEvent.dayNum}
               </div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {selectedEvent.monthShort}
               </div>
             </div>
 
-            <div className="absolute top-3 right-3 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs px-3 py-1 text-xs font-semibold text-slate-900 dark:text-white shadow-sm inline-flex items-center gap-1.5">
+            <div className="absolute top-2.5 right-2.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs px-2.5 py-0.5 text-[11px] font-semibold text-slate-900 dark:text-white shadow-sm inline-flex items-center gap-1.5">
               {selectedEvent.mode === 'online' ? (
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               ) : selectedEvent.mode === 'hybrid' ? (
-                <Globe className="w-3.5 h-3.5 text-emerald-600" />
+                <Globe className="w-3 h-3 text-emerald-600" />
               ) : (
-                <MapPin className="w-3.5 h-3.5 text-[#5B43F6]" />
+                <MapPin className="w-3 h-3 text-[#5B43F6]" />
               )}
               <span>{selectedEvent.detailModeLabel}</span>
             </div>
           </div>
 
           {/* Date, Title, Attendee Stack & Copy Link */}
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <div className="space-y-2.5">
+            <div className="space-y-0.5">
+              <p className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">
                 {selectedEvent.dateLabel}
               </p>
-              <h2 className="text-[19px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-snug">
+              <h2 className="text-[16.5px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-snug">
                 {selectedEvent.title}
               </h2>
             </div>
@@ -816,7 +816,7 @@ export function EventsPanel({
             }`}
           >
             {isAttending && <Check className="w-3.5 h-3.5" />}
-            <span>{isAttending ? 'Attending' : 'RSVP'}</span>
+            <span>{isAttending ? 'Attending' : 'Attend'}</span>
           </button>
 
           <button
@@ -876,7 +876,7 @@ export function EventsPanel({
             className={`h-10 rounded-full text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'all'
                 ? 'bg-gradient-to-r from-[#6D3DF7] to-[#5B3CF5] text-white shadow-[0_6px_16px_rgba(91,60,245,0.26)]'
-                : 'bg-[#F5F7FC] dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                : 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-[#FAF9FF] hover:border-[#6338F6]/40 dark:hover:bg-slate-800'
             }`}
           >
             All Events
@@ -888,7 +888,7 @@ export function EventsPanel({
             className={`h-10 rounded-full text-xs font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
               activeTab === 'joined'
                 ? 'bg-gradient-to-r from-[#6D3DF7] to-[#5B3CF5] text-white shadow-[0_6px_16px_rgba(91,60,245,0.26)]'
-                : 'bg-[#F5F7FC] dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                : 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-[#FAF9FF] hover:border-[#6338F6]/40 dark:hover:bg-slate-800'
             }`}
           >
             <span>Joined</span>
@@ -896,7 +896,7 @@ export function EventsPanel({
               className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold tabular-nums inline-flex items-center justify-center ${
                 activeTab === 'joined'
                   ? 'bg-white/20 text-white'
-                  : 'bg-slate-200/90 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
               }`}
             >
               {rsvpIds.length}
@@ -904,15 +904,15 @@ export function EventsPanel({
           </button>
         </div>
 
-        {/* Rounded Grey Search Bar with Right Filter Icon */}
+        {/* Rounded White Search Bar with Right Filter Icon */}
         <div className="relative flex items-center">
-          <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search events..."
-            className="w-full h-10 pl-10 pr-11 rounded-full bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#6338F6] focus:ring-2 focus:ring-[#6338F6]/15 transition-all"
+            className="w-full h-10 pl-10 pr-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#6338F6] focus:ring-2 focus:ring-[#6338F6]/15 transition-all"
           />
           <button
             type="button"
@@ -1165,7 +1165,7 @@ export function EventsPanel({
                       }`}
                     >
                       {isAttending && <Check className="w-3.5 h-3.5" />}
-                      <span>{isAttending ? 'Attending' : 'RSVP'}</span>
+                      <span>{isAttending ? 'Attending' : 'Attend'}</span>
                     </button>
                   </div>
                 </div>

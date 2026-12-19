@@ -92,7 +92,7 @@ export function TopNavbar({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search Nests, people, or topics..."
-              className={`w-full h-10 pl-10 rounded-full bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-[12.5px] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6338F6]/20 focus:border-[#6338F6] transition-all ${
+              className={`w-full h-10 pl-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] text-[12.5px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6338F6]/20 focus:border-[#6338F6] transition-all ${
                 searchQuery ? 'pr-16' : 'pr-11'
               }`}
             />
@@ -121,7 +121,7 @@ export function TopNavbar({
         {/* Center Zone: Feature Bars Centered Exactly Between Left & Right Edges of Second Layout */}
         <nav
           aria-label="Primary features"
-          className="h-full flex items-stretch justify-center gap-2 sm:gap-4 lg:gap-5 xl:gap-6 overflow-x-auto xl:absolute xl:inset-y-0 xl:left-[calc(50%+28px)] xl:-translate-x-1/2"
+          className="h-full flex items-stretch justify-center gap-2 sm:gap-4 lg:gap-5 xl:gap-6 overflow-x-auto xl:absolute xl:inset-y-0 xl:left-[calc(50%+34px)] xl:-translate-x-1/2"
         >
           {FEATURE_TABS.map((item) => {
             const Icon = item.icon;

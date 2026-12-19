@@ -41,7 +41,7 @@ const UPCOMING_EVENTS: SidebarEventItem[] = [
     time: '6:30 PM PST',
     baseAttending: 47,
     defaultGoing: true,
-    attendeeIds: ['u_elena', 'u_benoit', 'u_hiroshi'],
+    attendeeIds: ['u_sooyeon', 'u_henrik', 'u_tobias'],
   },
   {
     id: 'side_evt_2',
@@ -51,7 +51,7 @@ const UPCOMING_EVENTS: SidebarEventItem[] = [
     time: '11:00 AM CET',
     baseAttending: 32,
     defaultGoing: false,
-    attendeeIds: ['u_chloe', 'u_yusuf', 'u_liam'],
+    attendeeIds: ['u_marisol', 'u_kwame', 'u_rohan'],
   },
 ];
 
@@ -251,7 +251,7 @@ export function RightDiscoverySidebar({
                       }`}
                     >
                       {isGoing && <Check className="w-3 h-3 stroke-[2.75]" />}
-                      <span>{isGoing ? 'Going' : 'RSVP'}</span>
+                      <span>{isGoing ? 'Attending' : 'Attend'}</span>
                     </button>
                   </div>
 

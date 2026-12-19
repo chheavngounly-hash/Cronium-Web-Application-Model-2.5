@@ -7,8 +7,6 @@ import {
   MicOff,
   Sparkles,
   Star,
-  UserCheck,
-  UserPlus,
 } from 'lucide-react';
 import { PEER_PROFILES } from '../data/croniumData';
 import type { UserProfile } from '../types/cronium';
@@ -55,8 +53,6 @@ export function PeopleSearchModal({
   initialQuery = '',
   onClose,
   currentUser,
-  followedAuthorIds,
-  onToggleFollow,
   onMessagePeer,
   onOpenUserProfile,
 }: PeopleSearchModalProps) {
@@ -223,7 +219,6 @@ export function PeopleSearchModal({
         {/* Scrollable Matched Peer Cards */}
         <div className="flex-1 overflow-y-auto px-4 pb-5 space-y-3.5">
           {rankedPeers.map(({ peer, sharedCount }) => {
-            const isFollowing = followedAuthorIds.includes(peer.id);
             const showAllSkills = Boolean(expandedSkillsById[peer.id]);
             const visibleSkills = showAllSkills ? peer.skills : peer.skills.slice(0, 3);
             const remainingSkills = peer.skills.length - visibleSkills.length;
@@ -330,37 +325,15 @@ export function PeopleSearchModal({
                   )}
                 </div>
 
-                {/* Follow & Message Action Buttons */}
-                <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => onToggleFollow(peer.id, peer.name)}
-                    className={`h-10 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      isFollowing
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100'
-                    }`}
-                  >
-                    {isFollowing ? (
-                      <>
-                        <UserCheck className="w-4 h-4" />
-                        <span>Following</span>
-                      </>
-                    ) : (
-                      <>
-                        <UserPlus className="w-4 h-4 text-[#633BF5] dark:text-[#A5B4FC]" />
-                        <span>Follow</span>
-                      </>
-                    )}
-                  </button>
-
+                {/* Message Action Button */}
+                <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => {
                       onClose();
                       onMessagePeer(peer.id);
                     }}
-                    className="h-10 rounded-full bg-gradient-to-r from-[#6D4AFF] via-[#633BF5] to-[#5B3CF5] hover:brightness-105 text-white text-[13px] font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_6px_16px_rgba(99,59,245,0.28)] active:scale-[0.98] transition-all cursor-pointer"
+                    className="w-full h-10 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-[13px] font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_6px_16px_rgba(124,58,237,0.28)] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <MessageCircle className="w-4 h-4" />
                     <span>Message</span>

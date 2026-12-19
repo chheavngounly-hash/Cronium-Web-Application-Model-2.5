@@ -34,8 +34,6 @@ import {
   TrendingUp,
   Trophy,
   User,
-  UserCheck,
-  UserPlus,
   X,
   Zap,
 } from 'lucide-react';
@@ -373,7 +371,6 @@ export function ProfileView({
     return base;
   }, [isOwnProfile, seeds, user.id, postsSort]);
 
-  const isFollowingPeer = followedAuthorIds.includes(user.id);
   const tierMultiplier =
     user.tier === 'pro' ? 'Pro 3x' : user.tier === 'plus' ? 'Plus 2x' : 'Standard 1x';
 
@@ -784,30 +781,8 @@ export function ProfileView({
                     <>
                       <button
                         type="button"
-                        onClick={() => onToggleFollowAuthor(user.id, user.name)}
-                        className={`h-9 px-4 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                          isFollowingPeer
-                            ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700'
-                            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white hover:border-[#5B43F6]'
-                        }`}
-                      >
-                        {isFollowingPeer ? (
-                          <>
-                            <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                            <span>Following</span>
-                          </>
-                        ) : (
-                          <>
-                            <UserPlus className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                            <span>Follow</span>
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
                         onClick={() => onMessageUser(user.id)}
-                        className="h-9 px-4 rounded-full bg-[#6338F6] hover:bg-[#5228E4] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                        className="h-9 px-5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-[0_4px_14px_rgba(124,58,237,0.28)] transition-colors cursor-pointer"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>Message</span>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,8 +29,6 @@ import {
   Trash2,
   Trophy,
   Unlock,
-  UserCheck,
-  UserPlus,
   Users,
   Volume2,
   X,
@@ -130,16 +129,16 @@ export function CommunitiesModal({
 
   const isLockedForPeer = !isOwnProfile && profile.hideCommunitiesOnProfile;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Communities directory"
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 px-4 pb-6 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[82vh]"
+        className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -269,7 +268,8 @@ export function CommunitiesModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -310,16 +310,16 @@ export function ConnectionsModal({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Network directory"
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 px-4 pb-6 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[84vh]"
+        className="w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] shadow-2xl overflow-hidden flex flex-col max-h-[84vh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
@@ -346,13 +346,13 @@ export function ConnectionsModal({
 
         <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/60">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search people by name, role, city, or organization..."
-              className="w-full h-9 pl-9 pr-3 rounded-xl bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F39F6]/30"
+              className="w-full h-9 pl-9 pr-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F39F6]/30"
             />
           </div>
         </div>
@@ -364,7 +364,6 @@ export function ConnectionsModal({
             </p>
           ) : (
             peers.map((peer) => {
-              const following = followedAuthorIds.includes(peer.id);
               return (
                 <div
                   key={peer.id}
@@ -380,7 +379,7 @@ export function ConnectionsModal({
                   >
                     <Avatar name={peer.name} src={peer.avatar} size="md" shape="circle" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-[#4F39F6] truncate">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-[#7C3AED] truncate">
                         {peer.name}
                       </div>
                       <div className="text-[11.5px] text-slate-600 dark:text-slate-300 truncate">
@@ -395,32 +394,11 @@ export function ConnectionsModal({
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => onToggleFollow(peer.id, peer.name)}
-                      className={`h-8 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                        following
-                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100'
-                          : 'border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-[#4F39F6]'
-                      }`}
-                    >
-                      {following ? (
-                        <>
-                          <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Following</span>
-                        </>
-                      ) : (
-                        <>
-                          <UserPlus className="w-3.5 h-3.5" />
-                          <span>Follow</span>
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => {
                         onClose();
                         onMessageUser(peer.id);
                       }}
-                      className="h-8 px-3 rounded-full bg-[#4F39F6] hover:bg-[#432DD7] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="h-8 px-4 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-[0_4px_12px_rgba(124,58,237,0.24)] transition-colors cursor-pointer"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       <span>Message</span>
@@ -432,7 +410,8 @@ export function ConnectionsModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -1404,12 +1383,12 @@ export function SettingsAndLockModal({
     },
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Settings"
-      className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-14 px-4 pb-6 overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -2102,6 +2081,7 @@ export function SettingsAndLockModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
