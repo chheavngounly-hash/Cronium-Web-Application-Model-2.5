@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bookmark,
   Check,
@@ -9,6 +9,8 @@ import {
   MessageSquare,
   MoreHorizontal,
   PartyPopper,
+  Pause,
+  Play,
   Repeat2,
   Share2,
   Smile,
@@ -17,6 +19,9 @@ import {
   Trash2,
   UserCheck,
   UserPlus,
+  Video,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type { ReactionType, SeedPost } from '../types/cronium';
@@ -84,7 +89,26 @@ export function SeedCard({
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [videoMuted, setVideoMuted] = useState(true);
+  const [videoProgress, setVideoProgress] = useState(0);
   const commentInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isVideoPost = seed.mediaType === 'video';
+
+  useEffect(() => {
+    if (!videoPlaying) return;
+    const timer = window.setInterval(() => {
+      setVideoProgress((prev) => {
+        if (prev >= 100) {
+          setVideoPlaying(false);
+          return 0;
+        }
+        return prev + 2.5;
+      });
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [videoPlaying]);
 
   const isSelf = seed.authorId === currentUserId;
   const shouldTruncate = seed.content.length > 135;
@@ -372,26 +396,104 @@ export function SeedCard({
           )}
         </div>
 
-        {/* Full-Bleed Edge-to-Edge Visual Media (rendered when post includes an image) */}
+        {/* Full-Bleed Edge-to-Edge Visual Media (Image or Interactive Video Clip) */}
         {seed.mediaImage && (
-          <div className="w-full bg-slate-950 border-y border-slate-100 dark:border-slate-800/80">
+          <div className="w-full bg-slate-950 border-y border-slate-100 dark:border-slate-800/80 relative overflow-hidden">
             {!imgFailed ? (
-              <button
-                type="button"
-                onClick={() => setLightboxOpen(true)}
-                className="block w-full text-left group cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F39F6]"
-                aria-label={`Inspect image: ${seed.mediaCaption || seed.nestName}`}
-              >
-                <div className="aspect-[16/9] w-full overflow-hidden">
+              isVideoPost ? (
+                <div className="relative aspect-[16/9] w-full overflow-hidden group select-none">
                   <img
                     src={seed.mediaImage}
                     alt={seed.mediaCaption || seed.nestName}
                     referrerPolicy="no-referrer"
                     onError={() => setImgFailed(true)}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
+                    className={`w-full h-full object-cover transition-transform duration-700 ${
+                      videoPlaying ? 'scale-[1.04] brightness-95' : 'brightness-[0.86] group-hover:scale-[1.015]'
+                    }`}
                   />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-slate-950/25 pointer-events-none" />
+
+                  {/* Top-Left Video Badge */}
+                  <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-sm text-white text-[11px] font-bold inline-flex items-center gap-1.5">
+                    <Video className="w-3.5 h-3.5 text-[#A5B4FC]" />
+                    <span>{videoPlaying ? 'Playing' : 'Video'}</span>
+                    {seed.mediaDuration && (
+                      <span className="font-mono tabular-nums text-white/80">
+                        · {seed.mediaDuration}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Centered Play / Pause Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setVideoPlaying((p) => !p)}
+                    aria-label={videoPlaying ? 'Pause video clip' : 'Play video clip'}
+                    className={`absolute inset-0 m-auto w-14 h-14 rounded-full bg-white/90 hover:bg-white text-slate-900 shadow-[0_10px_30px_rgba(15,23,42,0.45)] flex items-center justify-center transition-all cursor-pointer ${
+                      videoPlaying ? 'opacity-0 group-hover:opacity-100 scale-95' : 'opacity-100 hover:scale-105'
+                    }`}
+                  >
+                    {videoPlaying ? (
+                      <Pause className="w-6 h-6 fill-current" />
+                    ) : (
+                      <Play className="w-6 h-6 fill-current ml-0.5" />
+                    )}
+                  </button>
+
+                  {/* Bottom Video Scrubber & Controls */}
+                  <div className="absolute inset-x-0 bottom-0 px-3.5 py-2.5 flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setVideoPlaying((p) => !p)}
+                      aria-label={videoPlaying ? 'Pause' : 'Play'}
+                      className="w-7 h-7 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-xs text-white flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      {videoPlaying ? (
+                        <Pause className="w-3.5 h-3.5 fill-current" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                      )}
+                    </button>
+
+                    <div className="flex-1 h-1.5 rounded-full bg-white/25 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#8B6DFF] transition-all duration-200"
+                        style={{ width: `${videoPlaying ? Math.max(8, videoProgress) : videoProgress}%` }}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setVideoMuted((m) => !m)}
+                      aria-label={videoMuted ? 'Unmute video' : 'Mute video'}
+                      className="w-7 h-7 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-xs text-white flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      {videoMuted ? (
+                        <VolumeX className="w-3.5 h-3.5" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  className="block w-full text-left group cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F39F6]"
+                  aria-label={`Inspect image: ${seed.mediaCaption || seed.nestName}`}
+                >
+                  <div className="aspect-[16/9] w-full overflow-hidden">
+                    <img
+                      src={seed.mediaImage}
+                      alt={seed.mediaCaption || seed.nestName}
+                      referrerPolicy="no-referrer"
+                      onError={() => setImgFailed(true)}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
+                    />
+                  </div>
+                </button>
+              )
             ) : (
               <div className="aspect-[16/9] w-full bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-800 flex flex-col items-center justify-center p-6 text-center">
                 <span className="text-sm font-bold text-white">{seed.nestName}</span>

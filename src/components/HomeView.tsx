@@ -10,7 +10,6 @@ import {
   Flame,
   Mic,
   MicOff,
-  Plus,
   Sparkles,
   Target,
   X,
@@ -882,20 +881,6 @@ export function HomeView({
 
               {/* Step Action Footer */}
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
-                {step === 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setSlotsModalOpen(true)}
-                    className="h-9 px-3 rounded-full bg-[#F5F7FC] dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 hover:border-[#5B3CF5]/60 text-[12px] font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-                  >
-                    <span className="font-mono tabular-nums text-[#5B3CF5] dark:text-[#818CF8]">
-                      {slotsUsed}/{slotsTotal}
-                    </span>
-                    <span>Slots</span>
-                    <Plus className="w-3.5 h-3.5 text-[#5B3CF5] dark:text-[#818CF8]" />
-                  </button>
-                )}
-
                 {step === 2 && (
                   <button
                     type="button"

@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
-  ArrowRight,
   Check,
+  ChevronRight,
   Edit3,
-  Plus,
   RotateCcw,
   Sparkles,
-  Users,
 } from 'lucide-react';
 import type { HomeOnboardingPrompts, Nest, RustNestMatchResult } from '../types/cronium';
 
@@ -47,33 +45,25 @@ function scoreNestAgainstPrompts(
   nest: Nest,
   prompts: HomeOnboardingPrompts,
   aiMatch?: RustNestMatchResult
-): { score: number; matchedKeywords: string[]; reason: string; channel: string } {
+): { score: number; channel: string } {
   const terms = extractTerms(prompts);
   const haystack = `${nest.name} ${nest.category} ${nest.description} ${nest.tags.join(' ')}`.toLowerCase();
 
-  const matchedKeywords: string[] = [];
+  let matchedCount = 0;
   for (const term of terms) {
     const words = term.split(/\s+/).filter((w) => w.length > 2);
     if (haystack.includes(term) || words.some((w) => haystack.includes(w))) {
-      matchedKeywords.push(term);
+      matchedCount += 1;
     }
   }
 
-  const baseScore = aiMatch?.matchPercent ?? Math.min(99, Math.max(76, nest.matchPercent - 4 + matchedKeywords.length * 4));
+  const baseScore =
+    aiMatch?.matchPercent ??
+    Math.min(99, Math.max(76, nest.matchPercent - 4 + matchedCount * 4));
   const defaultChannel = aiMatch?.recommendedChannel ?? nest.channels[0]?.name ?? 'general';
-
-  const fallbackReason =
-    matchedKeywords.length > 0
-      ? `Matches your interests in ${matchedKeywords
-          .slice(0, 3)
-          .map((k) => k.replace(/\b\w/g, (c) => c.toUpperCase()))
-          .join(', ')} with active weekly conversations.`
-      : `High-fit ${nest.category.toLowerCase()} circle curated around your Cronium profile and starter goals.`;
 
   return {
     score: baseScore,
-    matchedKeywords,
-    reason: aiMatch?.reason || fallbackReason,
     channel: defaultChannel,
   };
 }
@@ -125,14 +115,110 @@ export function HomeMatchedResults({
     });
   }, [rankedNests, activeFilter]);
 
+  const topMatches = filteredNests.slice(0, 5);
+  const moreMatches = filteredNests.slice(5);
+
   const summaryItems = [
     prompts.rightNow.trim() && { label: 'Right Now', value: prompts.rightNow.trim() },
     prompts.topics.trim() && { label: 'Topics', value: prompts.topics.trim() },
     prompts.offlineFun.trim() && { label: 'Offline & Fun', value: prompts.offlineFun.trim() },
   ].filter((x): x is { label: string; value: string } => Boolean(x));
 
+  const renderJoinCard = (nest: Nest, channel: string) => {
+    const isJoinedHere = homeJoinedIds.includes(nest.id);
+    const atCapacity = !isJoinedHere && slotsUsed >= slotsTotal;
+
+    return (
+      <article
+        key={nest.id}
+        className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-200/85 dark:border-slate-800 hover:border-[#6C4DFF]/40 dark:hover:border-[#818CF8]/40 shadow-[0_4px_18px_rgba(15,23,42,0.03)] transition-all duration-200 p-4"
+      >
+        <div className="flex items-center justify-between gap-3">
+          {/* Left Thumbnail + Community Name + Active Members */}
+          <button
+            type="button"
+            onClick={() => onOpenNest(nest.id, channel)}
+            className="flex items-center gap-3.5 min-w-0 flex-1 text-left group cursor-pointer focus-visible:outline-none"
+          >
+            <div className="w-[52px] h-[52px] rounded-[16px] overflow-hidden shrink-0 ring-1 ring-slate-200/80 dark:ring-slate-700 bg-slate-900">
+              {nest.coverImage ? (
+                <img
+                  src={nest.coverImage}
+                  alt={nest.name}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                />
+              ) : (
+                <div
+                  className="w-full h-full flex items-center justify-center text-white text-sm font-extrabold"
+                  style={{ backgroundColor: nest.accentHex }}
+                >
+                  {nest.name.slice(0, 2).toUpperCase()}
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[15.5px] font-extrabold text-slate-900 dark:text-white group-hover:text-[#633BF5] dark:group-hover:text-[#A5B4FC] truncate leading-snug transition-colors">
+                {nest.name}
+              </h3>
+              <div className="flex items-center gap-1.5 mt-1 text-[12.5px] text-slate-500 dark:text-slate-400 tabular-nums">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                <span>{nest.activeMembers} active members</span>
+              </div>
+            </div>
+          </button>
+
+          {/* Right Rounded-Full Purple Join Pill */}
+          <button
+            type="button"
+            onClick={() => onToggleJoinMatchedNest(nest.id)}
+            className={`h-10 px-5 rounded-full text-[13.5px] font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-all active:scale-[0.97] cursor-pointer ${
+              isJoinedHere
+                ? 'bg-[#E7F9F0] hover:bg-[#D5F5E5] dark:bg-emerald-950/60 text-[#0F9D58] dark:text-emerald-400'
+                : atCapacity
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90'
+                  : 'bg-gradient-to-r from-[#6D4AFF] via-[#633BF5] to-[#5B3CF5] hover:brightness-105 text-white shadow-[0_6px_18px_rgba(99,59,245,0.3)]'
+            }`}
+          >
+            {isJoinedHere ? (
+              <>
+                <Check className="w-4 h-4 stroke-[2.5]" />
+                <span>Joined</span>
+              </>
+            ) : atCapacity ? (
+              <>
+                <span>Unlock</span>
+                <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+              </>
+            ) : (
+              <>
+                <span>Join</span>
+                <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Bottom Soft Rounded Tag Pills */}
+        {nest.tags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 mt-3.5">
+            {nest.tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag}
+                className="px-3 py-1 rounded-full bg-[#F2F4F8] dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/80 text-[12px] font-medium text-slate-600 dark:text-slate-300"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+      </article>
+    );
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Matched Results Header Card */}
       <div className="bg-white dark:bg-slate-900 rounded-[26px] border border-slate-200/90 dark:border-slate-800 shadow-[0_8px_30px_rgba(15,23,42,0.04)] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -170,7 +256,7 @@ export function HomeMatchedResults({
           </div>
         </div>
 
-        {/* Clean unboxed summary of user's 3-step inputs */}
+        {/* Summary of user's 3-step inputs */}
         {summaryItems.length > 0 && (
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
             {summaryItems.map((item, idx) => (
@@ -208,7 +294,7 @@ export function HomeMatchedResults({
                 onClick={() => setActiveFilter(tab)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#4F39F6] text-white shadow-xs'
+                    ? 'bg-[#633BF5] text-white shadow-xs'
                     : 'bg-slate-100/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700'
                 }`}
               >
@@ -219,119 +305,23 @@ export function HomeMatchedResults({
         </div>
       </div>
 
-      {/* Matched Communities Stack (sized cleanly for Me middle column) */}
-      <div className="grid grid-cols-1 gap-3.5">
-        {filteredNests.map(({ nest, score, reason, channel }) => {
-          const isJoinedHere = homeJoinedIds.includes(nest.id);
-          const atCapacity = !isJoinedHere && slotsUsed >= slotsTotal;
+      {/* Matched Communities Join Bars matching Image 2 */}
+      <div className="space-y-3">
+        {topMatches.map(({ nest, channel }) => renderJoinCard(nest, channel))}
 
-          return (
-            <article
-              key={nest.id}
-              className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-200/90 dark:border-slate-800 hover:border-[#4F46E5]/40 dark:hover:border-[#818CF8]/40 shadow-[0_6px_22px_rgba(15,23,42,0.03)] transition-all duration-200 overflow-hidden flex flex-col"
-            >
-              {/* Cover Banner */}
-              <div className="relative h-32 w-full bg-slate-900 overflow-hidden">
-                {nest.coverImage ? (
-                  <img
-                    src={nest.coverImage}
-                    alt={nest.name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div
-                    className="w-full h-full flex items-center justify-center text-white text-xl font-extrabold"
-                    style={{ backgroundColor: nest.accentHex }}
-                  >
-                    {nest.name.slice(0, 2).toUpperCase()}
-                  </div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent" />
-                <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium text-white/80 truncate">
-                      {nest.category}
-                    </p>
-                    <h3 className="text-[16px] font-bold text-white truncate leading-snug">
-                      {nest.name}
-                    </h3>
-                  </div>
-                  <span className="font-mono tabular-nums text-[12px] font-bold text-white shrink-0">
-                    {score}% match
-                  </span>
-                </div>
-              </div>
+        {moreMatches.length > 0 && (
+          <>
+            <div className="flex items-center gap-3 py-2 px-4">
+              <div className="flex-1 h-px bg-slate-200/80 dark:bg-slate-800" />
+              <span className="text-[12.5px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                More communities for you
+              </span>
+              <div className="flex-1 h-px bg-slate-200/80 dark:bg-slate-800" />
+            </div>
 
-              {/* Card Content */}
-              <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300 tabular-nums">
-                      <Users className="w-3.5 h-3.5 text-[#4F46E5] dark:text-[#818CF8]" />
-                      {nest.activeMembers} active
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">{nest.totalMembers.toLocaleString()} members</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono text-[11.5px] text-[#4F46E5] dark:text-[#818CF8]">
-                      #{channel}
-                    </span>
-                  </div>
-
-                  <p className="text-[13.5px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {reason}
-                  </p>
-
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {nest.tags.slice(0, 4).join(' · ')}
-                  </p>
-                </div>
-
-                {/* Action Row */}
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => onToggleJoinMatchedNest(nest.id)}
-                    className={`flex-1 h-10 px-4 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer ${
-                      isJoinedHere
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 hover:bg-emerald-100/70'
-                        : atCapacity
-                          ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90'
-                          : 'bg-gradient-to-r from-[#5B3CF5] to-[#6B3BF6] hover:from-[#5233E6] hover:to-[#6030E8] text-white shadow-xs'
-                    }`}
-                  >
-                    {isJoinedHere ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Joined</span>
-                      </>
-                    ) : atCapacity ? (
-                      <>
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Unlock Slot to Join</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Join Community</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenNest(nest.id, channel)}
-                    className="h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                  >
-                    <span>Open</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </article>
-          );
-        })}
+            {moreMatches.map(({ nest, channel }) => renderJoinCard(nest, channel))}
+          </>
+        )}
       </div>
 
       {/* Ask Cronium AI Follow-up Footer Bar */}
@@ -351,7 +341,7 @@ export function HomeMatchedResults({
               `Based on my goals (${prompts.rightNow || 'building and learning'}), topics (${prompts.topics || 'tech and design'}), and hobbies (${prompts.offlineFun || 'coffee and hiking'}), which 2 Cronium Nests should I join first and why?`
             )
           }
-          className="h-10 px-4 rounded-xl bg-gradient-to-r from-[#5B3CF5] via-[#4F6AF5] to-[#0EA5E9] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer"
+          className="h-10 px-4 rounded-xl bg-gradient-to-r from-[#5B3CF5] via-[#633BF5] to-[#7C3AED] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer"
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span>Ask Cronium AI</span>

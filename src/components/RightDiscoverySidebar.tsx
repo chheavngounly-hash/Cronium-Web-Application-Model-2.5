@@ -1,8 +1,14 @@
 import { useMemo, useState } from 'react';
-import { MessageSquare, Users } from 'lucide-react';
+import {
+  Check,
+  ChevronRight,
+  Clock,
+  Home,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react';
 import { PEER_PROFILES } from '../data/croniumData';
 import type { Nest } from '../types/cronium';
-import { Avatar } from './Avatar';
 
 interface RightDiscoverySidebarProps {
   nests: Nest[];
@@ -11,51 +17,42 @@ interface RightDiscoverySidebarProps {
   onTuneMatches: () => void;
   onOpenEvents: () => void;
   onOpenUserProfile: (profileIdOrName: string) => void;
-  onStartDmWithPeer: (peer: {
-    id: string;
-    name: string;
-    role: string;
-    avatar?: string;
-    active?: boolean;
-  }) => void;
+  onOpenHome: () => void;
   className?: string;
 }
 
 interface SidebarEventItem {
   id: string;
+  month: string;
+  day: string;
   title: string;
-  schedule: string;
-  baseGoing: number;
+  time: string;
+  baseAttending: number;
   defaultGoing: boolean;
+  attendeeIds: string[];
 }
 
 const UPCOMING_EVENTS: SidebarEventItem[] = [
   {
     id: 'side_evt_1',
+    month: 'DEC',
+    day: '19',
     title: 'Distributed Systems & Triton Kernel Workshop',
-    schedule: '2026-12-19 · 6:30 PM PST',
-    baseGoing: 127,
+    time: '6:30 PM PST',
+    baseAttending: 47,
     defaultGoing: true,
+    attendeeIds: ['u_elena', 'u_benoit', 'u_hiroshi'],
   },
   {
     id: 'side_evt_2',
+    month: 'DEC',
+    day: '22',
     title: 'Whole-Body Bipedal Control & Open Actuator Clinic',
-    schedule: '2026-12-22 · 11:00 AM CET',
-    baseGoing: 84,
+    time: '11:00 AM CET',
+    baseAttending: 32,
     defaultGoing: false,
+    attendeeIds: ['u_chloe', 'u_yusuf', 'u_liam'],
   },
-];
-
-const FEATURED_PEER_CONFIG: Array<{
-  peerId: string;
-  badgeInitials?: string;
-  badgeBg?: string;
-}> = [
-  { peerId: 'u_elena' },
-  { peerId: 'u_hiroshi' },
-  { peerId: 'u_benoit' },
-  { peerId: 'u_priya', badgeInitials: 'PP', badgeBg: '#0EA5E9' },
-  { peerId: 'u_liam', badgeInitials: 'LC', badgeBg: '#7C3AED' },
 ];
 
 const PREFERRED_NEST_IDS = ['comm_robotics', 'comm_startups', 'comm_trailblazers'];
@@ -67,8 +64,8 @@ export function RightDiscoverySidebar({
   onTuneMatches,
   onOpenEvents,
   onOpenUserProfile,
-  onStartDmWithPeer,
-  className = 'w-full xl:w-[276px] shrink-0 xl:sticky xl:top-20 space-y-4 min-w-0',
+  onOpenHome,
+  className = 'w-full xl:w-[292px] shrink-0 xl:sticky xl:top-20 space-y-3.5 min-w-0',
 }: RightDiscoverySidebarProps) {
   const [rsvpState, setRsvpState] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
@@ -87,44 +84,36 @@ export function RightDiscoverySidebar({
     return [...preferred, ...extras].slice(0, 3);
   }, [nests]);
 
-  const activePeers = useMemo(() => {
-    return FEATURED_PEER_CONFIG.map((cfg) => {
-      const profile = PEER_PROFILES[cfg.peerId];
-      if (!profile) return null;
-      return {
-        ...cfg,
-        profile,
-      };
-    }).filter(
-      (
-        item
-      ): item is {
-        peerId: string;
-        badgeInitials?: string;
-        badgeBg?: string;
-        profile: (typeof PEER_PROFILES)[string];
-      } => Boolean(item)
-    );
-  }, []);
-
   const toggleRsvp = (eventId: string) => {
     setRsvpState((prev) => ({ ...prev, [eventId]: !prev[eventId] }));
+  };
+
+  const formatMembersCompact = (count: number): string => {
+    if (count >= 1000) {
+      const k = (count / 1000).toFixed(1).replace(/\.0$/, '');
+      return `${k}K`;
+    }
+    return count.toLocaleString();
   };
 
   return (
     <aside className={className}>
       {/* Card 1: AI-Matched Nests */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3.5">
+      <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-[24px] p-4 shadow-[0_6px_24px_rgba(15,23,42,0.04)] dark:shadow-none space-y-3.5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[13.5px] font-bold text-slate-900 dark:text-white">
-            AI-Matched Nests
-          </h2>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Sparkles className="w-4 h-4 text-[#633BF5] dark:text-[#A5B4FC] shrink-0" />
+            <h2 className="text-[14px] font-bold tracking-tight text-slate-900 dark:text-white truncate">
+              AI-Matched Nests
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onTuneMatches}
-            className="text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#633BF5] dark:text-[#A5B4FC] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Tune
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span>Tune</span>
           </button>
         </div>
 
@@ -155,21 +144,18 @@ export function RightDiscoverySidebar({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div
-                        className="w-full h-full flex items-center justify-center text-white text-xs font-bold"
-                        style={{ backgroundColor: '#5B43F6' }}
-                      >
+                      <div className="w-full h-full flex items-center justify-center text-white text-[13px] font-bold bg-gradient-to-br from-[#7C5CFF] to-[#5B43F6]">
                         {initials}
                       </div>
                     )}
                   </div>
 
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-bold text-slate-900 dark:text-white group-hover:text-[#5B43F6] dark:group-hover:text-[#818CF8] truncate leading-snug transition-colors">
+                    <div className="text-[13px] font-bold text-slate-900 dark:text-white group-hover:text-[#633BF5] dark:group-hover:text-[#A5B4FC] truncate leading-snug transition-colors">
                       {nest.name}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">
-                      {nest.matchPercent}% match · {nest.totalMembers} members
+                    <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">
+                      {nest.matchPercent}% match · {formatMembersCompact(nest.totalMembers)} members
                     </div>
                   </div>
                 </button>
@@ -177,10 +163,10 @@ export function RightDiscoverySidebar({
                 <button
                   type="button"
                   onClick={() => onToggleJoinNest(nest.id)}
-                  className={`h-8 px-3.5 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
+                  className={`h-8 px-4 rounded-full text-[12px] font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     nest.joined
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100/80'
-                      : 'bg-[#EEF0FF] hover:bg-[#E1E5FF] dark:bg-indigo-950/70 dark:hover:bg-indigo-900/70 text-[#5B43F6] dark:text-[#A5B4FC]'
+                      ? 'bg-[#F0ECFF] hover:bg-[#E4DCFF] dark:bg-indigo-950/70 text-[#633BF5] dark:text-[#A5B4FC]'
+                      : 'bg-gradient-to-r from-[#7348F8] to-[#5B35F2] hover:brightness-105 text-white shadow-[0_4px_12px_rgba(99,59,245,0.26)] active:scale-[0.98]'
                   }`}
                 >
                   {nest.joined ? 'Joined' : 'Join'}
@@ -192,54 +178,112 @@ export function RightDiscoverySidebar({
       </section>
 
       {/* Card 2: Upcoming Events */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3.5">
+      <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-[24px] p-4 shadow-[0_6px_24px_rgba(15,23,42,0.04)] dark:shadow-none space-y-3.5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[13.5px] font-bold text-slate-900 dark:text-white">
+          <h2 className="text-[14px] font-bold tracking-tight text-slate-900 dark:text-white">
             Upcoming Events
           </h2>
           <button
             type="button"
             onClick={onOpenEvents}
-            className="text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-[#633BF5] dark:text-[#A5B4FC] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
-            See all
+            <span>See all</span>
+            <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="space-y-4">
           {UPCOMING_EVENTS.map((evt, idx) => {
             const isGoing = Boolean(rsvpState[evt.id]);
-            const goingCount = evt.baseGoing + (isGoing ? 1 : 0);
+            const attendingCount = evt.baseAttending + (isGoing ? 1 : 0);
+            const attendees = evt.attendeeIds
+              .map((id) => PEER_PROFILES[id])
+              .filter((p): p is (typeof PEER_PROFILES)[string] => Boolean(p));
 
             return (
-              <div key={evt.id} className={idx === 0 ? 'pb-3.5 space-y-1.5' : 'pt-3.5 space-y-1.5'}>
+              <div
+                key={evt.id}
+                className={
+                  idx > 0
+                    ? 'pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-start gap-3'
+                    : 'flex items-start gap-3'
+                }
+              >
+                {/* Crisp White Bordered Calendar Date Tile */}
                 <button
                   type="button"
                   onClick={onOpenEvents}
-                  className="block text-left text-[12.5px] font-bold text-slate-900 dark:text-white hover:text-[#5B43F6] dark:hover:text-[#818CF8] leading-snug transition-colors cursor-pointer"
+                  aria-label={`Open ${evt.title}`}
+                  className="w-11 h-12 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs flex flex-col items-center justify-center shrink-0 hover:border-[#633BF5]/50 transition-colors cursor-pointer"
                 >
-                  {evt.title}
-                </button>
-                <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  {evt.schedule}
-                </div>
-                <div className="flex items-center justify-between pt-1">
-                  <span className="inline-flex items-center gap-1.5 text-[11.5px] text-slate-500 dark:text-slate-400 tabular-nums">
-                    <Users className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{goingCount} going</span>
+                  <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-none">
+                    {evt.month}
                   </span>
+                  <span className="text-[17px] font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums mt-0.5">
+                    {evt.day}
+                  </span>
+                </button>
 
+                {/* Event Details */}
+                <div className="flex-1 min-w-0">
                   <button
                     type="button"
-                    onClick={() => toggleRsvp(evt.id)}
-                    className={`text-xs font-semibold transition-colors cursor-pointer ${
-                      isGoing
-                        ? 'text-emerald-600 dark:text-emerald-400 hover:text-emerald-700'
-                        : 'text-[#5B43F6] dark:text-[#818CF8] hover:underline'
-                    }`}
+                    onClick={onOpenEvents}
+                    className="block text-left text-[13px] font-bold text-slate-900 dark:text-white hover:text-[#633BF5] dark:hover:text-[#A5B4FC] leading-snug line-clamp-2 transition-colors cursor-pointer"
                   >
-                    {isGoing ? 'Going' : 'RSVP'}
+                    {evt.title}
                   </button>
+
+                  <div className="flex items-center justify-between gap-2 mt-1.5">
+                    <span className="inline-flex items-center gap-1 text-[11.5px] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                      <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span>{evt.time}</span>
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleRsvp(evt.id)}
+                      className={`h-7 px-3 rounded-full text-[11.5px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                        isGoing
+                          ? 'bg-[#F0ECFF] hover:bg-[#E4DCFF] dark:bg-indigo-950/70 text-[#633BF5] dark:text-[#A5B4FC]'
+                          : 'bg-gradient-to-r from-[#7348F8] to-[#5B35F2] hover:brightness-105 text-white shadow-[0_4px_12px_rgba(99,59,245,0.26)] active:scale-[0.98]'
+                      }`}
+                    >
+                      {isGoing && <Check className="w-3 h-3 stroke-[2.75]" />}
+                      <span>{isGoing ? 'Going' : 'RSVP'}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 mt-2">
+                    <div className="flex items-center -space-x-1.5 shrink-0">
+                      {attendees.map((person) => (
+                        <button
+                          key={person.id}
+                          type="button"
+                          onClick={() => onOpenUserProfile(person.id)}
+                          title={person.name}
+                          className="w-5 h-5 rounded-full ring-2 ring-white dark:ring-slate-900 overflow-hidden bg-slate-200 dark:bg-slate-700 hover:z-10 cursor-pointer"
+                        >
+                          {person.avatar ? (
+                            <img
+                              src={person.avatar}
+                              alt={person.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="w-full h-full flex items-center justify-center text-[9px] font-bold text-slate-700 dark:text-slate-200">
+                              {person.name.charAt(0)}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="text-[11.5px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                      +{attendingCount} attending
+                    </span>
+                  </div>
                 </div>
               </div>
             );
@@ -247,68 +291,27 @@ export function RightDiscoverySidebar({
         </div>
       </section>
 
-      {/* Card 3: Active Peers */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3.5">
-        <h2 className="text-[13.5px] font-bold text-slate-900 dark:text-white">
-          Active Peers
-        </h2>
-
-        <div className="space-y-3">
-          {activePeers.map(({ profile, badgeInitials, badgeBg }) => (
-            <div key={profile.id} className="flex items-center justify-between gap-2.5">
-              <button
-                type="button"
-                onClick={() => onOpenUserProfile(profile.id)}
-                className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
-              >
-                {badgeInitials ? (
-                  <span
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
-                    style={{ backgroundColor: badgeBg }}
-                  >
-                    {badgeInitials}
-                  </span>
-                ) : (
-                  <Avatar
-                    name={profile.name}
-                    src={profile.avatar}
-                    size="sm"
-                    shape="circle"
-                    className="w-9 h-9 shrink-0"
-                  />
-                )}
-
-                <div className="min-w-0">
-                  <div className="text-[12.5px] font-bold text-slate-900 dark:text-white group-hover:text-[#5B43F6] dark:group-hover:text-[#818CF8] truncate leading-snug transition-colors">
-                    {profile.name}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                    {profile.organization}
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  onStartDmWithPeer({
-                    id: profile.id,
-                    name: profile.name,
-                    role: profile.role,
-                    avatar: profile.avatar,
-                    active: profile.status === 'online',
-                  })
-                }
-                aria-label={`Message ${profile.name}`}
-                title={`Message ${profile.name}`}
-                className="w-8 h-8 rounded-lg text-slate-400 hover:text-[#5B43F6] dark:hover:text-[#818CF8] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-              >
-                <MessageSquare className="w-4 h-4" />
-              </button>
+      {/* Card 3: Home Interface Launcher Bar (replaces Active Peers) */}
+      <button
+        type="button"
+        onClick={onOpenHome}
+        className="group w-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-[#633BF5]/50 hover:bg-[#FAF9FF] dark:hover:bg-indigo-950/35 rounded-[24px] px-4 py-3.5 shadow-[0_6px_24px_rgba(15,23,42,0.04)] dark:shadow-none flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-xl bg-[#F1EEFF] dark:bg-indigo-950/80 text-[#633BF5] dark:text-[#A5B4FC] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <Home className="w-[18px] h-[18px]" strokeWidth={2} />
+          </span>
+          <div className="min-w-0">
+            <div className="text-[14px] font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-[#633BF5] dark:group-hover:text-[#A5B4FC] truncate transition-colors">
+              Home
             </div>
-          ))}
+            <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              Personalize matches &amp; starter Nests
+            </div>
+          </div>
         </div>
-      </section>
+        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#633BF5] dark:group-hover:text-[#A5B4FC] group-hover:translate-x-0.5 transition-all shrink-0" />
+      </button>
     </aside>
   );
 }

@@ -904,15 +904,15 @@ export function EventsPanel({
           </button>
         </div>
 
-        {/* Rounded Search Bar with Right Filter Icon */}
+        {/* Rounded Grey Search Bar with Right Filter Icon */}
         <div className="relative flex items-center">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search events..."
-            className="w-full h-10 pl-10 pr-11 rounded-full bg-[#F5F7FC] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6338F6] focus:ring-2 focus:ring-[#6338F6]/15 transition-all"
+            className="w-full h-10 pl-10 pr-11 rounded-full bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#6338F6] focus:ring-2 focus:ring-[#6338F6]/15 transition-all"
           />
           <button
             type="button"

@@ -28,9 +28,12 @@ import type {
 } from './types/cronium';
 import { CreateNestModal } from './components/CreateNestModal';
 import { HomeView } from './components/HomeView';
+import { MembershipTierModal } from './components/MembershipTierModal';
 import { NestsLeftSidebar } from './components/NestsLeftSidebar';
 import { NestsView } from './components/NestsView';
 import { NotificationsView } from './components/NotificationsView';
+import { PeopleSearchModal } from './components/PeopleSearchModal';
+import { SettingsAndLockModal } from './components/ProfileExtrasModals';
 import { ProfileView } from './components/ProfileView';
 import { RightDiscoverySidebar } from './components/RightDiscoverySidebar';
 import { RustAgentPanel } from './components/RustAgentPanel';
@@ -42,8 +45,79 @@ function formatNowTime(): string {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function generatePeerDmReply(
+  userText: string,
+  peerName: string,
+  peerRole: string,
+  userFirstName: string
+): string {
+  const lower = userText.toLowerCase();
+  const peerFirst = peerName.split(' ')[0];
+
+  if (/\b(hi|hello|hey|connect|nice to meet|morning|afternoon|evening)\b/.test(lower)) {
+    return `Hey ${userFirstName}! Great to hear from you — I was just catching up on our shared Nest threads. What are you working on this week?`;
+  }
+  if (/\b(coffee|meet|meetup|lunch|walk|call|catch-up|catch up|free|schedule|week|tomorrow|today)\b/.test(lower)) {
+    return `Count me in, ${userFirstName}! Thursday afternoon or Saturday morning works great on my end — let me know which slot feels easier for you.`;
+  }
+  if (/\b(sounds good|great|awesome|perfect|deal|sure|yes|love it|happy to chat)\b/.test(lower)) {
+    return `Awesome — looking forward to it! Feel free to drop any notes or links here whenever you're ready and I'll take a look right away.`;
+  }
+  if (/\b(thanks|thank you|appreciate|cheers)\b/.test(lower)) {
+    return `Anytime, ${userFirstName}! Always happy to compare notes — ping me whenever you want a second pair of eyes.`;
+  }
+  if (lower.includes('?') || /\b(how|what|why|when|where|which|recommend|think|thoughts)\b/.test(lower)) {
+    return `Good question! From my side in ${peerRole}, keeping the first pass lightweight and iterating with quick peer feedback has worked best. Want me to share a couple of examples?`;
+  }
+  return `Love that update, ${userFirstName}! That connects really well with what I've been exploring lately — ${peerFirst} here whenever you want to bounce ideas around.`;
+}
+
+function generateNestChannelReply(
+  userText: string,
+  nestName: string,
+  channelName: string,
+  userFirstName: string
+): string {
+  const lower = userText.toLowerCase();
+  if (/\b(coffee|weekend|local|park|cafe|café|walk|meetup)\b/.test(lower)) {
+    return `Count me in, ${userFirstName}! Would love to join a casual #${channelName} meetup — happy to bring a few notes from this week too.`;
+  }
+  if (/\b(win|shipped|finished|milestone|update|sharing|shortcut|tool)\b/.test(lower)) {
+    return `Love hearing that, ${userFirstName}! Small practical wins like this are exactly why #${channelName} in ${nestName} is my favorite check-in.`;
+  }
+  if (lower.includes('?') || /\b(anyone|recommend|advice|how|what|help)\b/.test(lower)) {
+    return `Great prompt, ${userFirstName}! A few of us in ${nestName} were just talking about this — happy to drop our short checklist in #${channelName} if helpful.`;
+  }
+  return `Really appreciate you sharing that, ${userFirstName}! Totally resonates with what we've been discussing in ${nestName} this week.`;
+}
+
+function generateFastRustFallbackReply(
+  text: string,
+  nests: Nest[],
+  userName: string
+): string {
+  const first = userName.split(' ')[0] || 'there';
+  const lower = text.toLowerCase();
+  const joined = nests.filter((n) => n.joined);
+  const discoverable = nests.filter((n) => !n.joined).slice(0, 3);
+
+  if (lower.includes('event') || lower.includes('workshop') || lower.includes('rsvp')) {
+    return `Hi ${first}! You can browse and RSVP to live workshops from the Upcoming Events card on the right side of Nests or click Events in the left panel. Highlights coming up include the Distributed Systems & Triton Kernel Workshop (Dec 19) and Whole-Body Bipedal Control & Open Actuator Clinic (Dec 22).`;
+  }
+  if (lower.includes('trend') || lower.includes('community') || lower.includes('new nest')) {
+    const names = discoverable.map((n) => `• ${n.name} (${n.matchPercent}% match — ${n.tags.slice(0, 2).join(', ')})`).join('\n');
+    return `Here's what's active across Cronium right now, ${first}:\n\n${names || '• Neural Vision & Generative AI\n• High-Throughput OSS Systems\n• Zero-Trust Cyber Defense'}\n\nYou can jump straight into any of them from Nests or refine your preferences anytime.`;
+  }
+  if (lower.includes('nest') || lower.includes('goal') || lower.includes('interest') || lower.includes('fit')) {
+    const joinedNames = joined.slice(0, 3).map((n) => n.name).join(', ') || 'Neural Vision & Generative AI';
+    const nextRec = discoverable[0]?.name ?? 'AI Builders & Startup Hub';
+    return `Based on your active communities (${joinedNames}), ${first}, your strongest next matches are:\n\n1. ${nextRec} — high overlap with builders sharing weekly demos\n2. Space & Robotics Builders — active workshops & open hardware clinics\n3. Global Trailblazers — relaxed peer mentorship and local coffee chats`;
+  }
+  return `Got it, ${first}! I'm tuned to your ${joined.length} joined Nests and recent Seeds activity. Want me to match a new community around "${text.slice(0, 60)}", draft a warm icebreaker for your active channel, or summarize what's new today?`;
+}
+
 export default function App() {
-  const [activeSection, setActiveSection] = useState<NavSection>('home');
+  const [activeSection, setActiveSection] = useState<NavSection>('nests');
   const [homePrompts, setHomePrompts] = useState<HomeOnboardingPrompts>({
     rightNow: '',
     topics: '',
@@ -53,6 +127,7 @@ export default function App() {
   const [homeJoinedIds, setHomeJoinedIds] = useState<string[]>([]);
   const [bonusStarterSlots, setBonusStarterSlots] = useState(0);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem('cronium_theme') === 'dark';
@@ -73,6 +148,17 @@ export default function App() {
     INITIAL_DIRECT_MESSAGES
   );
   const [activeDmId, setActiveDmId] = useState<string | null>(null);
+  const [dmTypingByThread, setDmTypingByThread] = useState<
+    Record<string, { peerId: string; peerName: string; peerAvatar?: string } | null>
+  >({});
+  const [channelTypingById, setChannelTypingById] = useState<
+    Record<
+      string,
+      { authorId: string; authorName: string; authorRole: string; authorAvatar?: string } | null
+    >
+  >({});
+  const dmReplyTimersRef = useRef<Record<string, number>>({});
+  const channelReplyTimersRef = useRef<Record<string, number>>({});
   const [eventsViewOpen, setEventsViewOpen] = useState(false);
   const [messagedPeerIds, setMessagedPeerIds] = useState<string[]>(['u_benoit']);
   const [seeds, setSeeds] = useState<SeedPost[]>(INITIAL_SEEDS);
@@ -81,6 +167,9 @@ export default function App() {
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [createNestOpen, setCreateNestOpen] = useState(false);
+  const [membershipModalOpen, setMembershipModalOpen] = useState(false);
+  const [peopleSearchOpen, setPeopleSearchOpen] = useState(false);
+  const [peopleSearchPrefill, setPeopleSearchPrefill] = useState('');
 
   // Seeds milestones & Earn Nests tracking (Prototype Parity)
   const [dailyCheckInDone, setDailyCheckInDone] = useState(false);
@@ -218,6 +307,7 @@ export default function App() {
     setUser((prev) => ({
       ...prev,
       tier,
+      verifiedColor: tier === 'pro' ? 'amber' : tier === 'plus' ? 'emerald' : 'slate',
       nestsLimit: plan.nestsLimit,
       seedsMinutesLimit: plan.seedsMinutesLimit,
     }));
@@ -732,8 +822,70 @@ export default function App() {
         ...prev,
         [channelId]: [...(prev[channelId] ?? []), newMsg],
       }));
+
+      // Schedule a fast (< 2s) reply from an active Nest member with jumping-dot drafting indicator
+      const targetNest =
+        nests.find((n) => n.channels.some((c) => c.id === channelId)) ??
+        nests.find((n) => n.id === activeNestId) ??
+        nests[0];
+      const targetChannel = targetNest?.channels.find((c) => c.id === channelId);
+      const candidates = (targetNest?.members ?? []).filter((m) => m.id !== user.id);
+      const fallbackPeer = Object.values(PEER_PROFILES)[0];
+      const responder =
+        candidates[Math.floor(Math.random() * candidates.length)] ??
+        (fallbackPeer
+          ? {
+              id: fallbackPeer.id,
+              name: fallbackPeer.name,
+              role: fallbackPeer.role,
+              avatar: fallbackPeer.avatar,
+            }
+          : null);
+
+      if (!responder) return;
+
+      if (channelReplyTimersRef.current[channelId]) {
+        window.clearTimeout(channelReplyTimersRef.current[channelId]);
+      }
+
+      setChannelTypingById((prev) => ({
+        ...prev,
+        [channelId]: {
+          authorId: responder.id,
+          authorName: responder.name,
+          authorRole: responder.role,
+          authorAvatar: responder.avatar,
+        },
+      }));
+
+      const replyDelayMs = 1250 + Math.floor(Math.random() * 400); // 1.25s–1.65s (< 2s)
+      channelReplyTimersRef.current[channelId] = window.setTimeout(() => {
+        const replyText = generateNestChannelReply(
+          content,
+          targetNest?.name ?? 'this Nest',
+          targetChannel?.name ?? 'general',
+          user.name.split(' ')[0] || 'friend'
+        );
+        const replyMsg: ChannelMessage = {
+          id: `msg_reply_${Date.now()}`,
+          channelId,
+          authorId: responder.id,
+          authorName: responder.name,
+          authorRole: responder.role,
+          authorAvatar: responder.avatar,
+          content: replyText,
+          timestamp: formatNowTime(),
+          reactions: [],
+        };
+        setChannelTypingById((prev) => ({ ...prev, [channelId]: null }));
+        setMessagesByChannel((prev) => ({
+          ...prev,
+          [channelId]: [...(prev[channelId] ?? []), replyMsg],
+        }));
+        delete channelReplyTimersRef.current[channelId];
+      }, replyDelayMs);
     },
-    [user]
+    [activeNestId, nests, user]
   );
 
   const handleToggleChannelReaction = useCallback(
@@ -771,6 +923,8 @@ export default function App() {
   const handleSendDm = useCallback(
     (threadId: string, content: string) => {
       const now = formatNowTime();
+      const matchedThread = directMessages.find((d) => d.id === threadId);
+
       setDirectMessages((prev) =>
         prev.map((dm) => {
           if (dm.id !== threadId) return dm;
@@ -794,8 +948,55 @@ export default function App() {
           };
         })
       );
+
+      // Schedule a fast (< 2s) contextual reply from the DM peer with jumping-dot drafting indicator
+      if (matchedThread) {
+        if (dmReplyTimersRef.current[threadId]) {
+          window.clearTimeout(dmReplyTimersRef.current[threadId]);
+        }
+
+        setDmTypingByThread((prev) => ({
+          ...prev,
+          [threadId]: {
+            peerId: matchedThread.peerId,
+            peerName: matchedThread.peerName,
+            peerAvatar: matchedThread.peerAvatar,
+          },
+        }));
+
+        const replyDelayMs = 1150 + Math.floor(Math.random() * 450); // 1.15s–1.60s (< 2s)
+        dmReplyTimersRef.current[threadId] = window.setTimeout(() => {
+          const replyContent = generatePeerDmReply(
+            content,
+            matchedThread.peerName,
+            matchedThread.peerRole,
+            user.name.split(' ')[0] || 'there'
+          );
+          setDmTypingByThread((prev) => ({ ...prev, [threadId]: null }));
+          setDirectMessages((prev) =>
+            prev.map((dm) => {
+              if (dm.id !== threadId) return dm;
+              return {
+                ...dm,
+                lastTimestamp: 'Just now',
+                messages: [
+                  ...dm.messages,
+                  {
+                    id: `dm_reply_${Date.now()}`,
+                    senderId: dm.peerId,
+                    senderName: dm.peerName,
+                    content: replyContent,
+                    timestamp: formatNowTime(),
+                  },
+                ],
+              };
+            })
+          );
+          delete dmReplyTimersRef.current[threadId];
+        }, replyDelayMs);
+      }
     },
-    [user.id, user.name]
+    [directMessages, user.id, user.name]
   );
 
   const handleStartDmWithPeer = useCallback(
@@ -1004,6 +1205,8 @@ export default function App() {
       audience: SeedAudience;
       mediaImage: string;
       mediaCaption: string;
+      mediaType?: 'image' | 'video';
+      mediaDuration?: string;
     }) => {
       const targetNest = nests.find((n) => n.id === payload.nestId);
       const newSeed: SeedPost = {
@@ -1019,6 +1222,8 @@ export default function App() {
         content: payload.content,
         mediaImage: payload.mediaImage,
         mediaCaption: payload.mediaCaption,
+        mediaType: payload.mediaType ?? 'image',
+        mediaDuration: payload.mediaDuration,
         tags: payload.tags,
         reactions: { like: 1, brilliant: 0, insightful: 0, celebrate: 0 },
         userReaction: 'like',
@@ -1104,6 +1309,23 @@ export default function App() {
       const controller = new AbortController();
       rustAbortRef.current = controller;
 
+      // Guarantee a reply loads within < 2s while showing jumping dots if the backend is slow/offline
+      let receivedAnyChunk = false;
+      let fallbackUsed = false;
+      const fastFallbackTimer = window.setTimeout(() => {
+        if (!receivedAnyChunk && !controller.signal.aborted) {
+          fallbackUsed = true;
+          controller.abort();
+          const quickReply = generateFastRustFallbackReply(text, nests, user.name);
+          setRustMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, content: quickReply, isError: false } : m
+            )
+          );
+          setRustStreaming(false);
+        }
+      }, 1550);
+
       try {
         const response = await fetch('/api/rust/chat', {
           method: 'POST',
@@ -1161,6 +1383,8 @@ export default function App() {
               error?: string;
             };
             if (event.type === 'delta' && event.text) {
+              receivedAnyChunk = true;
+              window.clearTimeout(fastFallbackTimer);
               setRustMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId ? { ...m, content: m.content + event.text } : m
@@ -1172,6 +1396,9 @@ export default function App() {
           }
         }
       } catch (err: unknown) {
+        if (fallbackUsed) {
+          return;
+        }
         if (err instanceof DOMException && err.name === 'AbortError') {
           setRustMessages((prev) =>
             prev.map((m) =>
@@ -1181,17 +1408,17 @@ export default function App() {
             )
           );
         } else {
-          const msg =
-            err instanceof Error
-              ? err.message
-              : 'Unable to reach Rust right now. Please try again.';
+          // Graceful instant workspace-aware reply instead of an error screen
+          const quickReply = generateFastRustFallbackReply(text, nests, user.name);
+          await new Promise((resolve) => window.setTimeout(resolve, 1100));
           setRustMessages((prev) =>
             prev.map((m) =>
-              m.id === assistantId ? { ...m, content: msg, isError: true } : m
+              m.id === assistantId ? { ...m, content: quickReply, isError: false } : m
             )
           );
         }
       } finally {
+        window.clearTimeout(fastFallbackTimer);
         rustAbortRef.current = null;
         setRustStreaming(false);
       }
@@ -1276,6 +1503,11 @@ export default function App() {
     [handleRustSendMessage]
   );
 
+  const handleOpenPeopleSearch = useCallback((prefill?: string) => {
+    setPeopleSearchPrefill(prefill?.trim() ?? '');
+    setPeopleSearchOpen(true);
+  }, []);
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F8FF] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
       {/* LinkedIn-Style Top Feature Navigation Bar */}
@@ -1288,14 +1520,16 @@ export default function App() {
         user={user}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((d) => !d)}
+        onOpenSettings={() => setSettingsOpen(true)}
         onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
         onOpenCreateNest={() => setCreateNestOpen(true)}
+        onOpenPeopleSearch={handleOpenPeopleSearch}
       />
 
       {/* Unified Aligned Body Shell: Left sidebar vertically aligned with Cronium logo */}
       <div
         className={`flex-1 w-full ${
-          activeSection === 'nests' ? 'max-w-[1380px]' : 'max-w-[1260px]'
+          activeSection === 'nests' ? 'max-w-[1316px]' : 'max-w-[1260px]'
         } mx-auto px-4 sm:px-6 py-5 flex items-start gap-6`}
       >
         {activeSection === 'profile' || activeSection === 'home' ? (
@@ -1307,6 +1541,7 @@ export default function App() {
             onSelectNest={handleOpenNest}
             onOpenEvents={handleToggleEventsFromSidebar}
             onOpenRustMatcher={handleOpenRustMatcher}
+            onManageAccount={() => setMembershipModalOpen(true)}
             user={user}
             mobileOpen={mobileDrawerOpen}
             onCloseMobile={() => setMobileDrawerOpen(false)}
@@ -1329,6 +1564,7 @@ export default function App() {
             onOpenCreateNest={() => setCreateNestOpen(true)}
             onOpenRustMatcher={handleOpenRustMatcher}
             onOpenUserProfile={handleOpenUserProfile}
+            onOpenPeopleSearch={handleOpenPeopleSearch}
           />
         )}
 
@@ -1397,6 +1633,8 @@ export default function App() {
                 messagesByChannel={messagesByChannel}
                 directMessages={directMessages}
                 activeDmId={activeDmId}
+                dmTypingByThread={dmTypingByThread}
+                channelTypingById={channelTypingById}
                 eventsViewOpen={eventsViewOpen}
                 followedAuthorIds={followedAuthorIds}
                 user={user}
@@ -1425,7 +1663,7 @@ export default function App() {
                 onTuneMatches={handleOpenRustMatcher}
                 onOpenEvents={handleToggleEventsFromSidebar}
                 onOpenUserProfile={handleOpenUserProfile}
-                onStartDmWithPeer={handleStartDmWithPeer}
+                onOpenHome={() => setActiveSection('home')}
               />
             </div>
           )}
@@ -1505,7 +1743,47 @@ export default function App() {
       <CreateNestModal
         open={createNestOpen}
         onClose={() => setCreateNestOpen(false)}
+        onOpenUpgrade={() => {
+          setCreateNestOpen(false);
+          setMembershipModalOpen(true);
+        }}
         onCreate={handleCreateNest}
+      />
+
+      {/* Choose Your Membership Tier & Pay-As-You-Need Modal */}
+      <MembershipTierModal
+        open={membershipModalOpen}
+        onClose={() => setMembershipModalOpen(false)}
+        user={user}
+        onSwitchPlan={handleSwitchPlan}
+        onApplyAddOns={handleApplyCustomAddOns}
+      />
+
+      {/* AI People Finder Modal (Star icon in Search Engine) */}
+      {peopleSearchOpen && (
+        <PeopleSearchModal
+          open={peopleSearchOpen}
+          initialQuery={peopleSearchPrefill}
+          onClose={() => setPeopleSearchOpen(false)}
+          currentUser={user}
+          followedAuthorIds={followedAuthorIds}
+          onToggleFollow={handleToggleFollowAuthor}
+          onMessagePeer={handleMessageUserById}
+          onOpenUserProfile={handleOpenUserProfile}
+        />
+      )}
+
+      {/* Multi-Screen Settings Modal (Settings icon in TopNavbar) */}
+      <SettingsAndLockModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        user={user}
+        darkMode={darkMode}
+        onSetDarkMode={setDarkMode}
+        onUpdateProfile={handleUpdateProfile}
+        onSimulatePushNotification={handleSimulatePushNotification}
+        onResetDefaults={handleResetWorkspace}
+        onOpenProfile={() => handleOpenUserProfile(user.id)}
       />
     </div>
   );

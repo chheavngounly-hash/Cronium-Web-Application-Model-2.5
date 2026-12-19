@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowRight,
   Calendar,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   MessageSquare,
   Search,
-  SlidersHorizontal,
   Sparkles,
   Users,
   X,
@@ -28,6 +30,7 @@ interface NestsLeftSidebarProps {
   onToggleJoinNest: (nestId: string) => void;
   onOpenCreateNest: () => void;
   onOpenRustMatcher: () => void;
+  onOpenPeopleSearch?: (prefill?: string) => void;
   onOpenUserProfile?: (profileIdOrName: string) => void;
 }
 
@@ -47,6 +50,7 @@ export function NestsLeftSidebar({
   onToggleJoinNest,
   onOpenCreateNest,
   onOpenRustMatcher,
+  onOpenPeopleSearch,
   onOpenUserProfile,
 }: NestsLeftSidebarProps) {
   const [directorySearch, setDirectorySearch] = useState('');
@@ -97,15 +101,15 @@ export function NestsLeftSidebar({
 
   const sidebarCard = (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xs space-y-5">
-      {/* Top Action Row: Soft Lavender Pill & Create a Nest Pill */}
+      {/* Top Action Row: Grey Events Pill & Create a Nest Pill */}
       <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
           onClick={handlePickEvents}
-          className={`h-10 px-3 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer ${
+          className={`h-10 px-3 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-2 border transition-all cursor-pointer ${
             isInNests && eventsViewOpen
-              ? 'bg-[#EAE4FF] dark:bg-indigo-950 text-[#5B43F6] dark:text-[#A5B4FC] ring-1 ring-[#6338F6]/40'
-              : 'bg-[#F3F0FF] hover:bg-[#EAE4FF] dark:bg-indigo-950/60 dark:hover:bg-indigo-950 text-[#5B43F6] dark:text-[#A5B4FC]'
+              ? 'bg-[#E2E5EC] dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white ring-1 ring-slate-300/80 dark:ring-slate-600'
+              : 'bg-[#ECEEF3] hover:bg-[#E2E5EC] dark:bg-slate-800/90 dark:hover:bg-slate-800 border-slate-200/90 dark:border-slate-700/80 text-slate-700 dark:text-slate-200'
           }`}
         >
           <Calendar className="w-4 h-4 shrink-0" />
@@ -125,30 +129,31 @@ export function NestsLeftSidebar({
         </button>
       </div>
 
-      {/* Rounded Search Pill + Soft Lavender Filter Icon Button */}
+      {/* Rounded Grey Search Pill + Soft Lavender AI Star Icon Button */}
       <div className="relative flex items-center">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+        <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
         <input
           type="text"
           value={directorySearch}
           onChange={(e) => setDirectorySearch(e.target.value)}
           placeholder="Search Nests, people, or topics..."
-          className="w-full h-11 pl-10 pr-12 rounded-full bg-[#F5F7FC] dark:bg-slate-950 border border-slate-200/75 dark:border-slate-800 text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6] transition-all"
+          className="w-full h-11 pl-10 pr-12 rounded-full bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6] transition-all"
         />
         <button
           type="button"
           onClick={() => {
-            setShowDiscover((s) => !s);
+            if (onOpenPeopleSearch) {
+              onOpenPeopleSearch(directorySearch);
+            } else {
+              onOpenRustMatcher();
+            }
+            onCloseMobile();
           }}
-          title="Filter & discover more Nests"
-          aria-label="Filter and discover Nests"
-          className={`w-8 h-8 rounded-full flex items-center justify-center absolute right-1.5 transition-colors cursor-pointer ${
-            showDiscover
-              ? 'bg-[#6338F6] text-white'
-              : 'bg-[#EFEAFF] hover:bg-[#E4DCFF] dark:bg-indigo-950/80 dark:hover:bg-indigo-900 text-[#5B43F6] dark:text-[#A5B4FC]'
-          }`}
+          title="AI People Finder"
+          aria-label="Open AI People Finder"
+          className="w-8 h-8 rounded-full flex items-center justify-center absolute right-1.5 bg-[#EFEAFF] hover:bg-[#E4DCFF] dark:bg-indigo-950/80 dark:hover:bg-indigo-900 text-[#633BF5] dark:text-[#A5B4FC] transition-colors cursor-pointer"
         >
-          <SlidersHorizontal className="w-3.5 h-3.5" />
+          <Sparkles className="w-3.5 h-3.5" />
         </button>
       </div>
 
@@ -161,15 +166,17 @@ export function NestsLeftSidebar({
               Your Nests
             </h2>
           </div>
-          {discoverNests.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowDiscover((s) => !s)}
-              className="text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:underline cursor-pointer"
-            >
-              {showDiscover ? 'Hide Discover' : `Discover (+${discoverNests.length})`}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              onOpenRustMatcher();
+              onCloseMobile();
+            }}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:underline whitespace-nowrap cursor-pointer"
+          >
+            <span>Discover more</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
 
         <div className="space-y-2.5">
@@ -242,7 +249,7 @@ export function NestsLeftSidebar({
           })}
 
           {showDiscover && discoverNests.length > 0 && (
-            <div className="pt-2 space-y-2">
+            <div className="pt-2 space-y-2.5">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
                 Discover Curated Nests
               </div>
@@ -258,36 +265,38 @@ export function NestsLeftSidebar({
                     onKeyDown={(e) => e.key === 'Enter' && handlePickNest(nest.id)}
                     className={`w-full text-left p-3 rounded-2xl border transition-all cursor-pointer ${
                       selected
-                        ? 'bg-[#F7F8FF] dark:bg-indigo-950/35 border-[#5B43F6]/50'
-                        : 'bg-[#FAFBFD] dark:bg-slate-950/60 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                        ? 'bg-[#F7F8FF] dark:bg-indigo-950/35 border-[#5B43F6]/50 ring-1 ring-[#5B43F6]/20'
+                        : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-900 shrink-0">
-                          {nest.coverImage ? (
-                            <img
-                              src={nest.coverImage}
-                              alt={nest.name}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div
-                              className="w-full h-full flex items-center justify-center text-white text-xs font-bold"
-                              style={{ backgroundColor: nest.accentHex }}
-                            >
-                              {nest.name.slice(0, 2).toUpperCase()}
-                            </div>
-                          )}
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-900 shrink-0 border border-slate-200/60 dark:border-slate-700">
+                        {nest.coverImage ? (
+                          <img
+                            src={nest.coverImage}
+                            alt={nest.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div
+                            className="w-full h-full flex items-center justify-center text-white text-xs font-bold"
+                            style={{ backgroundColor: nest.accentHex }}
+                          >
+                            {nest.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13.5px] font-bold text-slate-900 dark:text-white truncate">
+                          {nest.name}
                         </div>
-                        <div className="min-w-0">
-                          <div className="text-[13px] font-bold text-slate-900 dark:text-white truncate">
-                            {nest.name}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {nest.matchPercent}% match · {nest.activeMembers} online
-                          </div>
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                          <span className="font-mono tabular-nums">
+                            {nest.activeMembers} active members
+                          </span>
                         </div>
                       </div>
 
@@ -301,12 +310,46 @@ export function NestsLeftSidebar({
                       >
                         Join
                       </button>
+
+                      <ChevronRight
+                        className={`w-4 h-4 shrink-0 ${
+                          selected ? 'text-[#5B43F6] dark:text-[#818CF8]' : 'text-[#5B43F6]/70'
+                        }`}
+                      />
                     </div>
+
+                    {nest.tags.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                        {nest.tags.slice(0, 3).map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2.5 py-0.5 rounded-full bg-[#F1F4FA] dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           )}
+
+          {/* Bottom "See more" bar matching attached screenshot */}
+          <button
+            type="button"
+            onClick={() => setShowDiscover((s) => !s)}
+            aria-expanded={showDiscover}
+            className="w-full py-2.5 px-4 rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50/90 dark:hover:bg-slate-800/50 text-[12.5px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <span>{showDiscover ? 'Show less' : 'See more'}</span>
+            {showDiscover ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </button>
         </div>
       </div>
 

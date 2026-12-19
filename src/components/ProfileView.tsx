@@ -63,8 +63,10 @@ import {
   ProfileCoverBackgroundModal,
   ProfilePhotoFramesModal,
 } from './ProfileMediaModals';
+import { MembershipTierModal } from './MembershipTierModal';
 import { MutualFriendsCard } from './MutualFriendsCard';
 import { ProfileInsightsModal } from './ProfileInsightsModal';
+import { resolveUserBadgeVariant, ScallopedVerifyBadge } from './ScallopedVerifyBadge';
 import { SeedCard } from './SeedCard';
 
 interface ProfileViewProps {
@@ -101,22 +103,16 @@ interface ProfileViewProps {
   onDeleteSeed?: (seedId: string) => void;
 }
 
-function VerifiedBadge({ color }: { color: UserProfile['verifiedColor'] }) {
-  const styles =
-    color === 'emerald'
-      ? 'bg-emerald-500 text-white'
-      : color === 'amber'
-        ? 'bg-amber-500 text-white'
-        : 'bg-slate-400 dark:bg-slate-500 text-white';
-
-  return (
-    <span
-      className={`w-5 h-5 rounded-full inline-flex items-center justify-center shrink-0 ${styles}`}
-      title="Verified Cronium Profile"
-    >
-      <Check className="w-3 h-3 stroke-[3.2]" />
-    </span>
-  );
+function VerifiedBadge({
+  tier,
+  color,
+}: {
+  tier?: PlanTier;
+  color: UserProfile['verifiedColor'];
+}) {
+  const variant = resolveUserBadgeVariant(tier, color);
+  if (!variant) return null;
+  return <ScallopedVerifyBadge variant={variant} size="md" />;
 }
 
 /** Realistic official-style brand SVG icons for Verified Links */
@@ -328,6 +324,9 @@ export function ProfileView({
   const [photoFramesModalOpen, setPhotoFramesModalOpen] = useState(false);
   const [coverBackgroundModalOpen, setCoverBackgroundModalOpen] = useState(false);
   const [insightsModalOpen, setInsightsModalOpen] = useState(false);
+  const [membershipTierOpen, setMembershipTierOpen] = useState(false);
+  const [returnToInsights, setReturnToInsights] = useState(false);
+  const [insightsSubUnlocked, setInsightsSubUnlocked] = useState(false);
 
   // AI Bio Synthesis
   const [synthesizingBio, setSynthesizingBio] = useState(false);
@@ -688,8 +687,8 @@ export function ProfileView({
                         <button
                           type="button"
                           onClick={() => {
-                            setPlansModalTab('plans');
-                            setPlansModalOpen(true);
+                            setReturnToInsights(false);
+                            setMembershipTierOpen(true);
                             setMoreMenuOpen(false);
                           }}
                           className="w-full px-3.5 py-2 text-left text-[#4F39F6] dark:text-[#818CF8] hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold cursor-pointer"
@@ -743,15 +742,15 @@ export function ProfileView({
                 </div>
 
                 {/* Action Buttons: Own Profile vs Peer Profile (Image 6: Follow, Message, QR) */}
-                <div className="flex items-center gap-2 pt-14 flex-wrap justify-end">
+                <div className="flex items-center gap-2.5 pt-14 flex-wrap justify-end">
                   {isOwnProfile ? (
                     <>
                       <button
                         type="button"
                         onClick={handleOpenEdit}
-                        className="h-9 px-4 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="h-10 px-5 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13.5px] font-bold text-slate-900 dark:text-white shadow-[0_2px_8px_rgba(15,23,42,0.04)] inline-flex items-center gap-2 transition-colors cursor-pointer"
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
+                        <Edit3 className="w-4 h-4 text-slate-600 dark:text-slate-300" strokeWidth={1.9} />
                         <span>{editing ? 'Close Editor' : 'Edit Profile'}</span>
                       </button>
                       <button
@@ -759,9 +758,26 @@ export function ProfileView({
                         onClick={() => setQrModalOpen(true)}
                         aria-label="Show QR profile code"
                         title="QR Profile Card"
-                        className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+                        className="w-10 h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 shadow-[0_2px_8px_rgba(15,23,42,0.04)] flex items-center justify-center transition-colors cursor-pointer"
                       >
-                        <QrCode className="w-4 h-4" />
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          className="w-[18px] h-[18px]"
+                          aria-hidden="true"
+                        >
+                          <rect x="3" y="3" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+                          <rect x="5.5" y="5.5" width="2" height="2" rx="0.4" fill="currentColor" />
+                          <rect x="14" y="3" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+                          <rect x="16.5" y="5.5" width="2" height="2" rx="0.4" fill="currentColor" />
+                          <rect x="3" y="14" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+                          <rect x="5.5" y="16.5" width="2" height="2" rx="0.4" fill="currentColor" />
+                          <rect x="14" y="14" width="2.4" height="2.4" rx="0.4" fill="currentColor" />
+                          <rect x="18.6" y="14" width="2.4" height="2.4" rx="0.4" fill="currentColor" />
+                          <rect x="14" y="18.6" width="2.4" height="2.4" rx="0.4" fill="currentColor" />
+                          <rect x="18.6" y="18.6" width="2.4" height="2.4" rx="0.4" fill="currentColor" />
+                          <rect x="16.3" y="16.3" width="2.4" height="2.4" rx="0.4" fill="currentColor" />
+                        </svg>
                       </button>
                     </>
                   ) : (
@@ -801,9 +817,26 @@ export function ProfileView({
                         type="button"
                         onClick={() => setQrModalOpen(true)}
                         aria-label="Show QR profile code"
-                        className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+                        className="w-10 h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 shadow-[0_2px_8px_rgba(15,23,42,0.04)] flex items-center justify-center transition-colors cursor-pointer"
                       >
-                        <QrCode className="w-4 h-4" />
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          className="w-[18px] h-[18px]"
+                          aria-hidden="true"
+                        >
+                          <rect x="3" y="3" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+                          <rect x="5.5" y="5.5" width="2" height="2" rx="0.4" fill="currentColor" />
+                          <rect x="14" y="3" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+                          <rect x="16.5" y="5.5" width="2" height="2" rx="0.4" fill="currentColor" />
+                          <rect x="3" y="14" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+                          <rect x="5.5" y="16.5" width="2" height="2" rx="0.4" fill="currentColor" />
+                          <rect x="14" y="14" width="2.4" height="2.4" rx="0.4" fill="currentColor" />
+                          <rect x="18.6" y="14" width="2.4" height="2.4" rx="0.4" fill="currentColor" />
+                          <rect x="14" y="18.6" width="2.4" height="2.4" rx="0.4" fill="currentColor" />
+                          <rect x="18.6" y="18.6" width="2.4" height="2.4" rx="0.4" fill="currentColor" />
+                          <rect x="16.3" y="16.3" width="2.4" height="2.4" rx="0.4" fill="currentColor" />
+                        </svg>
                       </button>
                     </>
                   )}
@@ -816,10 +849,10 @@ export function ProfileView({
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                        <h1 className="text-2xl leading-none font-extrabold tracking-tight text-slate-900 dark:text-white">
                           {user.name}
                         </h1>
-                        <VerifiedBadge color={user.verifiedColor} />
+                        <VerifiedBadge tier={user.tier} color={user.verifiedColor} />
                       </div>
                       <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
                         {user.handle}
@@ -2158,10 +2191,33 @@ export function ProfileView({
         followedAuthorIds={followedAuthorIds}
         onToggleFollow={onToggleFollowAuthor}
         onOpenUserProfile={onOpenUserProfile}
+        insightsUnlocked={insightsSubUnlocked}
         onOpenPlansModal={() => {
-          setPlansModalTab('plans');
-          setPlansModalOpen(true);
+          setInsightsModalOpen(false);
+          setReturnToInsights(true);
+          setMembershipTierOpen(true);
         }}
+      />
+
+      <MembershipTierModal
+        open={membershipTierOpen}
+        onClose={() => {
+          setMembershipTierOpen(false);
+          setReturnToInsights(false);
+        }}
+        onBack={
+          returnToInsights
+            ? () => {
+                setMembershipTierOpen(false);
+                setReturnToInsights(false);
+                setInsightsModalOpen(true);
+              }
+            : undefined
+        }
+        user={user}
+        onSwitchPlan={onSwitchPlan}
+        onApplyAddOns={onApplyCustomAddOns}
+        onSubscriptionActivated={() => setInsightsSubUnlocked(true)}
       />
     </div>
   );

@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   Bot,
   Check,
+  ChevronLeft,
   GitBranch,
-  Lock,
   LogOut,
   MapPin,
   MessageCircle,
@@ -39,6 +38,7 @@ import type {
 } from '../types/cronium';
 import { Avatar } from './Avatar';
 import { EventsPanel } from './EventsPanel';
+import { ScallopedVerifyBadge } from './ScallopedVerifyBadge';
 
 interface NestsViewProps {
   nests: Nest[];
@@ -47,6 +47,14 @@ interface NestsViewProps {
   messagesByChannel: Record<string, ChannelMessage[]>;
   directMessages: DirectMessageThread[];
   activeDmId: string | null;
+  dmTypingByThread?: Record<
+    string,
+    { peerId: string; peerName: string; peerAvatar?: string } | null
+  >;
+  channelTypingById?: Record<
+    string,
+    { authorId: string; authorName: string; authorRole: string; authorAvatar?: string } | null
+  >;
   eventsViewOpen: boolean;
   followedAuthorIds: string[];
   user: UserProfile;
@@ -78,15 +86,12 @@ const QUICK_EMOJIS = ['✨', '🙌', '🛠️', '⚡', '🔥', '💡'];
 const CHANNEL_USAGE_STORAGE_KEY = 'cronium_channel_usage_v1';
 
 function VerifiedCircle({ color }: { color?: 'emerald' | 'amber' }) {
-  const bg =
-    color === 'amber' ? 'bg-amber-500 text-white' : 'bg-emerald-500 text-white';
+  if (!color) return null;
   return (
-    <span
-      className={`w-[18px] h-[18px] rounded-full inline-flex items-center justify-center shrink-0 ${bg}`}
-      title="Verified Cronium Member"
-    >
-      <Check className="w-2.5 h-2.5 stroke-[3.2]" />
-    </span>
+    <ScallopedVerifyBadge
+      variant={color === 'amber' ? 'gold' : 'purple'}
+      size="sm"
+    />
   );
 }
 
@@ -97,6 +102,8 @@ export function NestsView({
   messagesByChannel,
   directMessages,
   activeDmId,
+  dmTypingByThread,
+  channelTypingById,
   eventsViewOpen,
   followedAuthorIds,
   user,
@@ -146,8 +153,14 @@ export function NestsView({
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const chatInputRef = useRef<HTMLInputElement | null>(null);
 
-  // DM composer, E2EE sheet, and live Call bar state
+  // DM composer, E2EE sheet, reactions, and live Call bar state
   const [dmDraft, setDmDraft] = useState('');
+  const [dmMenuOpen, setDmMenuOpen] = useState(false);
+  const [dmEmojiTrayOpen, setDmEmojiTrayOpen] = useState(false);
+  const [openDmEmojiMsgId, setOpenDmEmojiMsgId] = useState<string | null>(null);
+  const [dmReactionsByMsg, setDmReactionsByMsg] = useState<
+    Record<string, Array<{ emoji: string; count: number }>>
+  >({});
   const [e2eeModalOpen, setE2eeModalOpen] = useState(false);
   const [activeCallMode, setActiveCallMode] = useState<'voice' | 'video' | null>(null);
   const [callMuted, setCallMuted] = useState(false);
@@ -200,10 +213,11 @@ export function NestsView({
   );
 
   const handleUseIcebreakerPill = (promptText: string) => {
-    setDraft(promptText);
-    window.setTimeout(() => {
-      chatInputRef.current?.focus();
-    }, 20);
+    const trimmed = promptText.trim();
+    if (!trimmed) return;
+    onSendChannelMessage(activeChannel.id, trimmed);
+    setDraft('');
+    setComposerEmojiOpen(false);
   };
 
   const invitablePeers = useMemo(() => {
@@ -220,17 +234,27 @@ export function NestsView({
     });
   }, [activeNest.members, inviteSearch]);
 
+  const activeDmTyping = activeDm ? dmTypingByThread?.[activeDm.id] ?? null : null;
+  const activeChannelTyping = channelTypingById?.[activeChannel.id] ?? null;
+
   useEffect(() => {
     if (chatScrollRef.current && activeTab === 'chat' && !activeDm && !eventsViewOpen) {
       chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
     }
-  }, [channelMessages.length, activeChannel.id, activeTab, activeDm, eventsViewOpen]);
+  }, [
+    channelMessages.length,
+    activeChannel.id,
+    activeTab,
+    activeDm,
+    eventsViewOpen,
+    activeChannelTyping,
+  ]);
 
   useEffect(() => {
     if (dmScrollRef.current && activeDm) {
       dmScrollRef.current.scrollTop = dmScrollRef.current.scrollHeight;
     }
-  }, [activeDm?.messages.length, activeDm?.id]);
+  }, [activeDm?.messages.length, activeDm?.id, activeDmTyping]);
 
   useEffect(() => {
     setActiveCallMode(null);
@@ -316,7 +340,7 @@ export function NestsView({
 
   return (
     <>
-      <section className="view-enter flex-1 min-w-0 w-full max-w-[600px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs flex flex-col h-[calc(100vh-10.5rem)] min-h-[540px] max-h-[680px]">
+      <section className="view-enter flex-1 min-w-0 w-full max-w-[564px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs flex flex-col h-[calc(100vh-6.75rem)] min-h-[660px] max-h-[820px]">
         {eventsViewOpen ? (
           <EventsPanel
             nests={nests}
@@ -330,17 +354,21 @@ export function NestsView({
             onOpenUserProfile={onOpenUserProfile}
           />
         ) : activeDm ? (
-          /* LIVE 1-ON-1 DIRECT MESSAGE VIEW (with E2EE verification & Voice/Video Call controls) */
+          /* LIVE 1-ON-1 DIRECT MESSAGE VIEW (exact structure & icons from screenshot) */
           <div className="flex flex-col h-full">
-            <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+            {/* Top DM Header */}
+            <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-white dark:bg-slate-900">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
-                  onClick={() => onSelectDm(null)}
+                  onClick={() => {
+                    setDmMenuOpen(false);
+                    onSelectDm(null);
+                  }}
                   aria-label="Back to Nest"
-                  className="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer shrink-0 transition-colors"
                 >
-                  <ArrowLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
                 <button
                   type="button"
@@ -353,6 +381,7 @@ export function NestsView({
                       src={activeDm.peerAvatar}
                       size="md"
                       shape="circle"
+                      className="w-10 h-10"
                     />
                     <span
                       className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white dark:ring-slate-900 ${
@@ -361,36 +390,28 @@ export function NestsView({
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[15px] font-bold text-slate-900 dark:text-white group-hover:text-[#5B43F6] truncate">
+                    <div className="text-[15px] font-extrabold text-slate-900 dark:text-white group-hover:text-[#633BF5] dark:group-hover:text-[#A5B4FC] truncate leading-snug transition-colors">
                       {activeDm.peerName}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      {activeDm.peerRole} ·{' '}
+                    <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1">
                       <span
                         className={
                           activeDm.peerStatus === 'online'
-                            ? 'text-emerald-600 dark:text-emerald-400 font-medium'
-                            : 'text-orange-500 font-medium'
+                            ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                            : 'text-orange-500 font-semibold'
                         }
                       >
                         {activeDm.peerStatus === 'online' ? 'Online' : 'Just Away'}
                       </span>
+                      <span aria-hidden="true">·</span>
+                      <span>Private chat</span>
                     </div>
                   </div>
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setE2eeModalOpen(true)}
-                  title="End-to-End Encryption details"
-                  className="h-9 px-3 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-400 text-xs font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Lock className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Private &amp; Encrypted</span>
-                </button>
-
+              {/* Clean Outline Header Action Icons: Phone, Video, More */}
+              <div className="flex items-center gap-1 shrink-0 relative">
                 <button
                   type="button"
                   onClick={() =>
@@ -398,13 +419,13 @@ export function NestsView({
                   }
                   aria-label="Start voice call"
                   title="Voice call"
-                  className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                     activeCallMode === 'voice'
-                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  <Phone className="w-4 h-4" />
+                  <Phone className="w-[18px] h-[18px]" strokeWidth={1.85} />
                 </button>
 
                 <button
@@ -414,26 +435,55 @@ export function NestsView({
                   }
                   aria-label="Start video call"
                   title="Video call"
-                  className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                     activeCallMode === 'video'
-                      ? 'border-[#5B43F6] bg-indigo-50 text-[#5B43F6] dark:bg-indigo-950/60 dark:text-[#818CF8]'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'bg-indigo-50 text-[#633BF5] dark:bg-indigo-950/60 dark:text-[#A5B4FC]'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  <Video className="w-4 h-4" />
+                  <Video className="w-[19px] h-[19px]" strokeWidth={1.85} />
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => onOpenUserProfile(activeDm.peerId)}
-                  className="h-9 px-3.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer hidden md:inline-flex items-center"
+                  onClick={() => setDmMenuOpen((o) => !o)}
+                  aria-label="Chat options"
+                  title="Chat options"
+                  className="w-9 h-9 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  Profile
+                  <MoreVertical className="w-[18px] h-[18px]" />
                 </button>
+
+                {dmMenuOpen && (
+                  <div className="absolute right-0 top-11 z-30 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmMenuOpen(false);
+                        onOpenUserProfile(activeDm.peerId);
+                      }}
+                      className="w-full px-3.5 py-2 text-left font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                    >
+                      <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+                      <span>View {activeDm.peerName.split(' ')[0]}&apos;s Profile</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmMenuOpen(false);
+                        setE2eeModalOpen(true);
+                      }}
+                      className="w-full px-3.5 py-2 text-left font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Encryption Security</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Live Voice/Video Call Strip (matching Prototype DM Call Flow) */}
+            {/* Live Voice/Video Call Strip */}
             {activeCallMode && (
               <div className="px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -496,82 +546,258 @@ export function NestsView({
               </div>
             )}
 
-            <div ref={dmScrollRef} className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
-              <div className="flex justify-center">
+            {/* DM Messages Scroll Body */}
+            <div ref={dmScrollRef} className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-5 bg-white dark:bg-slate-900">
+              {/* Top AI Context Synced + Private & Encrypted Banner */}
+              <div className="px-3.5 py-2.5 rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-950/60 shadow-2xs flex items-center justify-between gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-2 text-[12.5px] font-bold text-slate-800 dark:text-slate-100">
+                  <Sparkles className="w-4 h-4 text-[#633BF5] dark:text-[#A5B4FC] shrink-0" />
+                  <span>AI Context Synced</span>
+                </span>
                 <button
                   type="button"
                   onClick={() => setE2eeModalOpen(true)}
-                  className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-600 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-300 dark:hover:border-emerald-700 text-[11.5px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Messages in this private chat are end-to-end encrypted</span>
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <span>Private &amp; Encrypted</span>
                 </button>
               </div>
 
+              {/* Message Thread Items */}
               {activeDm.messages.map((msg) => {
                 const isMe = msg.senderId === user.id;
+                const msgReactions = dmReactionsByMsg[msg.id] ?? [];
+                const toggleDmReaction = (emoji: string) => {
+                  setDmReactionsByMsg((prev) => {
+                    const existing = prev[msg.id] ?? [];
+                    const found = existing.find((r) => r.emoji === emoji);
+                    const next = found
+                      ? existing.filter((r) => r.emoji !== emoji)
+                      : [...existing, { emoji, count: 1 }];
+                    return { ...prev, [msg.id]: next };
+                  });
+                };
+
                 return (
-                  <div
-                    key={msg.id}
-                    className={`flex items-end gap-2.5 ${isMe ? 'justify-end' : 'justify-start'}`}
-                  >
-                    {!isMe && (
-                      <button
-                        type="button"
-                        onClick={() => onOpenUserProfile(activeDm.peerId)}
-                        className="shrink-0 cursor-pointer"
-                      >
-                        <Avatar
-                          name={activeDm.peerName}
-                          src={activeDm.peerAvatar}
-                          size="xs"
-                          shape="circle"
-                        />
-                      </button>
-                    )}
-                    <div className={`max-w-[76%] space-y-1 ${isMe ? 'items-end' : 'items-start'}`}>
+                  <div key={msg.id} className="flex items-start gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onOpenUserProfile(isMe ? user.id : activeDm.peerId)}
+                      className="shrink-0 mt-0.5 cursor-pointer"
+                    >
+                      <Avatar
+                        name={isMe ? user.name : activeDm.peerName}
+                        src={isMe ? user.avatar : activeDm.peerAvatar}
+                        size="sm"
+                        shape="circle"
+                        className="w-9 h-9"
+                      />
+                    </button>
+
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex items-baseline gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onOpenUserProfile(isMe ? user.id : activeDm.peerId)}
+                          className="text-[13.5px] font-bold text-slate-900 dark:text-white hover:text-[#633BF5] dark:hover:text-[#A5B4FC] transition-colors cursor-pointer"
+                        >
+                          {isMe ? user.name : activeDm.peerName}
+                        </button>
+                        <span className="text-[11.5px] font-mono tabular-nums text-slate-400">
+                          {msg.timestamp}
+                        </span>
+                      </div>
+
                       <div
-                        className={`px-4 py-2.5 rounded-2xl text-[13.5px] leading-relaxed ${
+                        className={`inline-block max-w-[92%] px-4 py-3 rounded-2xl text-[13.5px] leading-relaxed ${
                           isMe
-                            ? 'bg-[#5B43F6] text-white rounded-br-md'
-                            : 'bg-[#F5F8FF] dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 text-slate-800 dark:text-slate-100 rounded-bl-md'
+                            ? 'bg-[#F4F1FF] dark:bg-indigo-950/60 border border-[#DFD8FF] dark:border-indigo-800/70 text-slate-900 dark:text-slate-100 rounded-tl-md'
+                            : 'bg-white dark:bg-slate-800/75 border border-slate-200/85 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 rounded-tl-md shadow-2xs'
                         }`}
                       >
                         {msg.content}
                       </div>
-                      <div
-                        className={`text-[11px] font-mono tabular-nums text-slate-400 px-1 ${
-                          isMe ? 'text-right' : 'text-left'
-                        }`}
-                      >
-                        {msg.timestamp}
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 relative">
+                        {msgReactions.map((rx) => (
+                          <button
+                            key={rx.emoji}
+                            type="button"
+                            onClick={() => toggleDmReaction(rx.emoji)}
+                            className="h-7 px-2.5 rounded-full border border-[#633BF5]/40 bg-indigo-50 dark:bg-indigo-950/60 text-xs font-semibold text-[#633BF5] dark:text-[#A5B4FC] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>{rx.emoji}</span>
+                            <span className="tabular-nums">{rx.count}</span>
+                          </button>
+                        ))}
+
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenDmEmojiMsgId((prev) => (prev === msg.id ? null : msg.id))
+                            }
+                            aria-label="Add reaction"
+                            className="w-7 h-7 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#633BF5] text-slate-400 hover:text-[#633BF5] flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <Smile className="w-3.5 h-3.5" />
+                          </button>
+
+                          {openDmEmojiMsgId === msg.id && (
+                            <div className="absolute left-0 bottom-9 z-20 p-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg flex items-center gap-1">
+                              {QUICK_EMOJIS.map((em) => (
+                                <button
+                                  key={em}
+                                  type="button"
+                                  onClick={() => {
+                                    toggleDmReaction(em);
+                                    setOpenDmEmojiMsgId(null);
+                                  }}
+                                  className="w-7 h-7 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-sm cursor-pointer"
+                                >
+                                  {em}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
                 );
               })}
+
+              {/* Peer Drafting Bubble with Jumping 3-Dot Sequence */}
+              {activeDmTyping && (
+                <div className="flex items-start gap-3 view-enter">
+                  <div className="shrink-0 mt-0.5">
+                    <Avatar
+                      name={activeDmTyping.peerName}
+                      src={activeDmTyping.peerAvatar}
+                      size="sm"
+                      shape="circle"
+                      className="w-9 h-9"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-[13.5px] font-bold text-slate-900 dark:text-white">
+                        {activeDmTyping.peerName}
+                      </span>
+                      <span className="text-[11px] font-medium text-[#633BF5] dark:text-[#A5B4FC]">
+                        Drafting...
+                      </span>
+                    </div>
+                    <div
+                      aria-label={`${activeDmTyping.peerName} is drafting a reply`}
+                      className="inline-flex items-center gap-1.5 px-4 py-3.5 rounded-2xl rounded-tl-md bg-white dark:bg-slate-800/75 border border-slate-200/85 dark:border-slate-700/80 shadow-2xs"
+                    >
+                      <span className="typing-dot typing-dot-1 bg-[#633BF5] dark:bg-[#A5B4FC]" />
+                      <span className="typing-dot typing-dot-2 bg-[#633BF5] dark:bg-[#A5B4FC]" />
+                      <span className="typing-dot typing-dot-3 bg-[#633BF5] dark:bg-[#A5B4FC]" />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <form
-              onSubmit={handleSendDmSubmit}
-              className="px-4 sm:px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2.5"
-            >
-              <input
-                type="text"
-                value={dmDraft}
-                onChange={(e) => setDmDraft(e.target.value)}
-                placeholder={`Write a private message to ${activeDm.peerName}...`}
-                className="flex-1 h-11 px-4 rounded-full bg-[#F5F8FF] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B43F6]"
-              />
-              <button
-                type="submit"
-                disabled={!dmDraft.trim()}
-                aria-label="Send direct message"
-                className="w-11 h-11 rounded-full bg-[#5B43F6] hover:bg-[#4A32E5] disabled:opacity-45 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            {/* Bottom Quick-Reply Strip + Message Composer (exact icons from screenshot) */}
+            <div className="px-4 sm:px-5 pt-2.5 pb-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
+              {/* Quick Reply Suggestion Pills (auto-send on click) */}
+              <div
+                aria-label="Quick replies"
+                className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
               >
-                <Send className="w-4 h-4" />
-              </button>
-            </form>
+                {[
+                  `Hi ${activeDm.peerName.split(' ')[0]}, great to connect!`,
+                  'Sounds good!',
+                  'Happy to chat more about that!',
+                ].map((quickText) => (
+                  <button
+                    key={quickText}
+                    type="button"
+                    onClick={() => {
+                      onSendDm(activeDm.id, quickText);
+                      setDmDraft('');
+                      setDmEmojiTrayOpen(false);
+                    }}
+                    className="px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-700 hover:border-[#633BF5]/60 hover:bg-[#F8F7FF] dark:hover:bg-indigo-950/40 text-[12px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 shadow-2xs transition-colors cursor-pointer"
+                  >
+                    {quickText}
+                  </button>
+                ))}
+              </div>
+
+              {dmEmojiTrayOpen && (
+                <div className="flex items-center gap-1.5 px-2">
+                  {QUICK_EMOJIS.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setDmDraft((prev) => `${prev}${prev ? ' ' : ''}${em}`)}
+                      className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 flex items-center justify-center text-sm cursor-pointer"
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <form onSubmit={handleSendDmSubmit} className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDmDraft((prev) =>
+                      prev ? prev : `Hey ${activeDm.peerName.split(' ')[0]}, sharing a quick update: `
+                    )
+                  }
+                  aria-label="Insert quick attachment note"
+                  className="w-10 h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+
+                <div className="flex-1 flex items-center h-11 pl-4 pr-2 rounded-full bg-[#F8FAFC] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus-within:border-[#633BF5] focus-within:ring-2 focus-within:ring-[#633BF5]/15 transition-all">
+                  <input
+                    type="text"
+                    value={dmDraft}
+                    onChange={(e) => setDmDraft(e.target.value)}
+                    placeholder={`Message ${activeDm.peerName}...`}
+                    className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setDmEmojiTrayOpen((o) => !o)}
+                    aria-label="Toggle emoji tray"
+                    className="w-8 h-8 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <Smile className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {dmDraft.trim() ? (
+                  <button
+                    type="submit"
+                    aria-label="Send direct message"
+                    className="w-10 h-10 rounded-full bg-[#633BF5] hover:bg-[#522CE2] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDmDraft(`Hey ${activeDm.peerName.split(' ')[0]}! Are you free for a quick catch-up this week?`)
+                    }
+                    aria-label="Quick voice note prompt"
+                    className="w-10 h-10 rounded-full bg-[#F1F5F9] dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                  >
+                    <Mic className="w-4 h-4" />
+                  </button>
+                )}
+              </form>
+            </div>
           </div>
         ) : (
           /* NEST WORKSPACE: HEADER + CHAT MODE OR MEMBERS MODE */
@@ -866,6 +1092,39 @@ export function NestsView({
                       );
                     })
                   )}
+
+                  {/* Nest Member Drafting Bubble with Jumping 3-Dot Sequence */}
+                  {activeChannelTyping && (
+                    <div className="flex items-start gap-3 view-enter">
+                      <div className="shrink-0 mt-0.5">
+                        <Avatar
+                          name={activeChannelTyping.authorName}
+                          src={activeChannelTyping.authorAvatar}
+                          size="md"
+                          shape="circle"
+                          className="w-9 h-9"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-[13.5px] font-bold text-slate-900 dark:text-white">
+                            {activeChannelTyping.authorName}
+                          </span>
+                          <span className="text-[11px] font-medium text-[#5B43F6] dark:text-[#A5B4FC]">
+                            Drafting...
+                          </span>
+                        </div>
+                        <div
+                          aria-label={`${activeChannelTyping.authorName} is drafting a reply`}
+                          className="inline-flex items-center gap-1.5 px-4 py-3.5 rounded-2xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70"
+                        >
+                          <span className="typing-dot typing-dot-1 bg-[#5B43F6] dark:bg-[#A5B4FC]" />
+                          <span className="typing-dot typing-dot-2 bg-[#5B43F6] dark:bg-[#A5B4FC]" />
+                          <span className="typing-dot typing-dot-3 bg-[#5B43F6] dark:bg-[#A5B4FC]" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* AI Icebreaker Pill Strip Positioned Directly Above the Message Bar */}
@@ -961,13 +1220,13 @@ export function NestsView({
               /* NEST MEMBERS DIRECTORY */
               <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4 bg-white dark:bg-slate-900">
                 <div className="relative flex items-center">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+                  <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
                   <input
                     type="text"
                     value={memberSearch}
                     onChange={(e) => setMemberSearch(e.target.value)}
                     placeholder="Search by name, role, company, or skill..."
-                    className="w-full h-11 pl-10 pr-12 rounded-full bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6]"
+                    className="w-full h-11 pl-10 pr-12 rounded-full bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6]"
                   />
                   <button
                     type="button"
@@ -1280,7 +1539,7 @@ export function NestsView({
                     value={inviteSearch}
                     onChange={(e) => setInviteSearch(e.target.value)}
                     placeholder="Search people by name, role, or city..."
-                    className="w-full h-9 px-3 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white"
+                    className="w-full h-9 px-3 rounded-xl bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400"
                   />
                   <div className="space-y-2">
                     {invitablePeers.length === 0 ? (

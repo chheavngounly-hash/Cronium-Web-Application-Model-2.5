@@ -141,7 +141,7 @@ export function MutualFriendsCard({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <span className="text-[14px] font-bold text-slate-900 dark:text-white inline-flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#5B43F6] dark:text-[#818CF8] shrink-0" />
+              <Users className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
               <span className="truncate">{headingLabel}</span>
             </span>
             <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -233,10 +233,10 @@ export function MutualFriendsCard({
                             src={friend.avatar}
                             size="sm"
                             shape="circle"
-                            className="w-8 h-8"
+                            className="w-9 h-9"
                           />
                           <span
-                            className={`absolute bottom-0 right-0 w-2 h-2 rounded-full ring-2 ring-white dark:ring-slate-950 ${
+                            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-slate-950 ${
                               friend.status === 'online' ? 'bg-emerald-500' : 'bg-slate-400'
                             }`}
                           />
@@ -258,6 +258,23 @@ export function MutualFriendsCard({
                   ))}
                 </div>
               </div>
+            )}
+
+            {/* "View more" / "Show less" Toggle positioned directly above Core Expertise */}
+            {hasMore && (
+              <button
+                type="button"
+                onClick={() => setExpanded((prev) => !prev)}
+                aria-expanded={expanded}
+                className="w-full pt-2 pb-0.5 text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:text-[#432DD7] dark:hover:text-indigo-300 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+              >
+                <span>{expanded ? 'Show less' : 'View more'}</span>
+                {expanded ? (
+                  <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                )}
+              </button>
             )}
           </div>
         )}
@@ -283,27 +300,6 @@ export function MutualFriendsCard({
           </div>
         )}
       </div>
-
-      {/* Full-Width "View more" / "Show less" Bar below Mutual Friends */}
-      {!isPrivate && hasMore && (
-        <button
-          type="button"
-          onClick={() => setExpanded((prev) => !prev)}
-          aria-expanded={expanded}
-          className="w-full py-3 px-4 border-t border-slate-100 dark:border-slate-800 bg-[#FAFBFD]/70 dark:bg-slate-950/40 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:text-[#432DD7] dark:hover:text-indigo-300 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <span>
-            {expanded
-              ? 'Show fewer mutuals'
-              : `View more · ${commonConnectedFriends.length} common connected friends`}
-          </span>
-          {expanded ? (
-            <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-          ) : (
-            <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-          )}
-        </button>
-      )}
     </section>
   );
 }

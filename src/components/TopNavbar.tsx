@@ -1,12 +1,13 @@
 import {
   Bell,
   Bot,
-  Home,
   Layers,
   Menu,
   Moon,
   Plus,
   Search,
+  Settings,
+  Sparkles,
   Sprout,
   Sun,
   X,
@@ -24,16 +25,17 @@ interface TopNavbarProps {
   user: UserProfile;
   darkMode: boolean;
   onToggleDarkMode: () => void;
+  onOpenSettings: () => void;
   onOpenMobileDrawer: () => void;
   onOpenCreateNest: () => void;
+  onOpenPeopleSearch: (prefill?: string) => void;
 }
 
 const FEATURE_TABS: Array<{
-  id: Exclude<NavSection, 'profile'>;
+  id: Exclude<NavSection, 'profile' | 'home'>;
   label: string;
   icon: typeof Layers;
 }> = [
-  { id: 'home', label: 'Home', icon: Home },
   { id: 'nests', label: 'Nests', icon: Layers },
   { id: 'seeds', label: 'Seeds', icon: Sprout },
   { id: 'rust', label: 'Rust AI', icon: Bot },
@@ -49,16 +51,18 @@ export function TopNavbar({
   user,
   darkMode,
   onToggleDarkMode,
+  onOpenSettings,
   onOpenMobileDrawer,
   onOpenCreateNest,
+  onOpenPeopleSearch,
 }: TopNavbarProps) {
   const isProfileActive = activeSection === 'profile';
 
   return (
     <header className="sticky top-0 z-40 h-16 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors duration-200">
-      <div className="h-full max-w-[1260px] mx-auto px-4 sm:px-6 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] gap-3 sm:gap-4">
-        {/* Left Zone: Cronium wordmark flush with left edge of sidebar, logo to its left, balanced Search Bar */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 lg:justify-self-start lg:-ml-3 xl:-ml-[24px] min-[1340px]:-ml-[40px]">
+      <div className="relative h-full max-w-[1536px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-3 sm:gap-4">
+        {/* Left Zone: Logo positioned further left from Search Bar */}
+        <div className="flex items-center gap-3 md:gap-0 min-w-0 shrink-0">
           <button
             type="button"
             onClick={onOpenMobileDrawer}
@@ -68,43 +72,56 @@ export function TopNavbar({
             <Menu className="w-5 h-5" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => onSelectSection('home')}
-            className="flex items-center gap-2 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6] cursor-pointer shrink-0"
-          >
-            <CroniumLogo size={32} />
-            <span className="hidden sm:inline text-[18px] font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              Cronium
-            </span>
-          </button>
+          <div className="flex items-center md:w-[144px] md:-ml-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onSelectSection('nests')}
+              className="flex items-center gap-2 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6] cursor-pointer shrink-0"
+            >
+              <CroniumLogo size={32} />
+              <span className="hidden sm:inline text-[18px] font-extrabold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+                Cronium
+              </span>
+            </button>
+          </div>
 
-          <div className="relative hidden md:block w-48 lg:w-52 xl:w-56">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative hidden md:flex items-center w-52 lg:w-[236px] xl:w-[268px] 2xl:w-[296px]">
+            <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search Nests, people, or topics..."
-              className="w-full h-10 pl-10 pr-8 rounded-full bg-[#F2F3F7] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6338F6]/20 focus:border-[#6338F6] transition-all"
+              className={`w-full h-10 pl-10 rounded-full bg-[#ECEEF3] dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 text-[12.5px] text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6338F6]/20 focus:border-[#6338F6] transition-all ${
+                searchQuery ? 'pr-16' : 'pr-11'
+              }`}
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                className="absolute right-10 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => onOpenPeopleSearch(searchQuery)}
+              aria-label="Open AI People Finder"
+              title="AI People Finder"
+              className="w-7 h-7 rounded-full bg-[#EFEAFF] hover:bg-[#E2D9FF] dark:bg-indigo-950/80 dark:hover:bg-indigo-900 text-[#633BF5] dark:text-[#A5B4FC] flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
 
-        {/* Center Zone: Stacked Feature Icons Centered in the Middle of the Main Interface */}
+        {/* Center Zone: Feature Bars Centered Exactly Between Left & Right Edges of Second Layout */}
         <nav
           aria-label="Primary features"
-          className="h-full flex items-stretch justify-center gap-2 sm:gap-4 lg:gap-6 overflow-x-auto lg:justify-self-center"
+          className="h-full flex items-stretch justify-center gap-2 sm:gap-4 lg:gap-5 xl:gap-6 overflow-x-auto xl:absolute xl:inset-y-0 xl:left-[calc(50%+28px)] xl:-translate-x-1/2"
         >
           {FEATURE_TABS.map((item) => {
             const Icon = item.icon;
@@ -172,7 +189,7 @@ export function TopNavbar({
           </button>
         </nav>
 
-        {/* Right Zone: Soft Circular Toggle + Vibrant Rounded-Full Primary Pill */}
+        {/* Right Zone: Bright/Dark Toggle + Settings Icon + Vibrant Rounded-Full Primary Pill */}
         <div className="flex items-center gap-2.5 shrink-0 lg:justify-self-end">
           <button
             type="button"
@@ -182,6 +199,16 @@ export function TopNavbar({
             className="w-10 h-10 rounded-full bg-[#F2F3F7] hover:bg-slate-200/80 dark:bg-slate-800/90 dark:hover:bg-slate-800 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer shrink-0"
           >
             {darkMode ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="Open Settings"
+            title="Settings"
+            className="w-10 h-10 rounded-full bg-[#F2F3F7] hover:bg-slate-200/80 dark:bg-slate-800/90 dark:hover:bg-slate-800 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition-colors cursor-pointer shrink-0"
+          >
+            <Settings className="w-[18px] h-[18px]" />
           </button>
 
           <button

@@ -175,6 +175,8 @@ export interface SeedPost {
   content: string;
   mediaImage?: string;
   mediaCaption?: string;
+  mediaType?: 'image' | 'video';
+  mediaDuration?: string;
   tags: string[];
   reactions: {
     like: number;

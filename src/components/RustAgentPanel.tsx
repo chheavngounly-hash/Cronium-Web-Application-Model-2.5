@@ -12,6 +12,7 @@ import {
   Info,
   Lightbulb,
   Loader2,
+  Menu,
   MoreHorizontal,
   Paperclip,
   Plus,
@@ -387,7 +388,8 @@ export function RustAgentPanel({
   const [attachedFileName, setAttachedFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Header Menus & Plugins
+  // Header Menus, History Drawer & Plugins
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const [icebreakerStudioOpen, setIcebreakerStudioOpen] = useState(false);
@@ -480,6 +482,7 @@ export function RustAgentPanel({
 
   const handleStarterPromptClick = async (promptText: string) => {
     if (isStreaming) return;
+    setHistoryOpen(false);
     setMenuOpen(false);
     setPluginsOpen(false);
     if (mode === 'matcher') onModeChange('general');
@@ -634,99 +637,204 @@ export function RustAgentPanel({
         compact ? 'h-[540px]' : 'h-[calc(100vh-6.75rem)] min-h-[660px] max-h-[820px]'
       }`}
     >
-      {/* Top Header Bar matching Screenshot: Purple Sparkle Orb + Rust AI + AI Agent pill + (i) & ... */}
-      <div className="px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-white dark:bg-slate-900">
-        <div className="flex items-center gap-3.5 min-w-0">
-          {(hasConversation || mode === 'matcher' || icebreakerStudioOpen) && (
-            <button
-              type="button"
-              onClick={handleHeaderBack}
-              aria-label="Back to welcome"
-              title="Back to welcome"
-              className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-          )}
+      {/* Top Header Bar: Purple Sparkle Orb + Rust AI + AI Agent pill + (i) & ... */}
+      <div className="px-5 sm:px-6 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
+            {(hasConversation || mode === 'matcher' || icebreakerStudioOpen) && (
+              <button
+                type="button"
+                onClick={handleHeaderBack}
+                aria-label="Back to welcome"
+                title="Back to welcome"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            )}
 
-          <RustOrbIcon size="md" />
+            <RustOrbIcon size="md" />
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-[16px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">
-                Rust AI
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#F1EEFF] dark:bg-indigo-950/80 text-[#6338F6] dark:text-[#A5B4FC] text-[11px] font-semibold">
-                AI Agent
-              </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-[16px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">
+                  Rust AI
+                </h2>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                Your intelligent companion for finding the right communities
+              </p>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-              Your intelligent companion for finding the right communities
-            </p>
           </div>
-        </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {(hasConversation || mode === 'matcher') && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            {(hasConversation || mode === 'matcher') && (
+              <button
+                type="button"
+                onClick={() => {
+                  onModeChange('general');
+                  onResetChat();
+                }}
+                title="New conversation"
+                className="h-8 px-2.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">New Chat</span>
+              </button>
+            )}
+            {compact && onExpandFull && (
+              <button
+                type="button"
+                onClick={onExpandFull}
+                className="px-2.5 py-1.5 rounded-full text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Expand</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
-                onModeChange('general');
-                onResetChat();
+                setPluginsOpen((o) => !o);
+                setMenuOpen(false);
+                setHistoryOpen(false);
               }}
-              title="New conversation"
-              className="h-8 px-2.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+              aria-label="Rust AI capabilities and plugins"
+              title="Capabilities & plugins"
+              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                pluginsOpen
+                  ? 'bg-[#F1EEFF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
+                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+              }`}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">New Chat</span>
+              <Info className="w-[18px] h-[18px]" />
             </button>
-          )}
-          {compact && onExpandFull && (
             <button
               type="button"
-              onClick={onExpandFull}
-              className="px-2.5 py-1.5 rounded-full text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => {
+                setMenuOpen((o) => !o);
+                setPluginsOpen(false);
+                setHistoryOpen(false);
+              }}
+              aria-label="Rust AI modes"
+              title="Modes & tools"
+              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                menuOpen
+                  ? 'bg-[#F1EEFF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
+                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+              }`}
             >
-              <span>Expand</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
+              <MoreHorizontal className="w-[18px] h-[18px]" />
             </button>
-          )}
+          </div>
+        </div>
+
+        {/* Three Horizontal Bars directly below the Rust AI Icon for History */}
+        <div className="mt-2.5 flex items-center gap-2">
           <button
             type="button"
             onClick={() => {
-              setPluginsOpen((o) => !o);
+              setHistoryOpen((o) => !o);
               setMenuOpen(false);
-            }}
-            aria-label="Rust AI capabilities and plugins"
-            title="Capabilities & plugins"
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-              pluginsOpen
-                ? 'bg-[#F1EEFF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
-                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Info className="w-[18px] h-[18px]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMenuOpen((o) => !o);
               setPluginsOpen(false);
             }}
-            aria-label="Rust AI modes and prompt history"
-            title="Modes & prompt history"
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-              menuOpen
+            aria-label="Toggle Rust AI history"
+            aria-expanded={historyOpen}
+            title="Chat history"
+            className={`w-11 h-8 rounded-xl inline-flex items-center justify-center transition-colors cursor-pointer ${
+              historyOpen
                 ? 'bg-[#F1EEFF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
-                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <MoreHorizontal className="w-[18px] h-[18px]" />
+            <Menu className="w-[19px] h-[19px]" strokeWidth={2.1} />
           </button>
+          {historyOpen && (
+            <span className="text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC]">
+              History ({promptHistory.length})
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Collapsible Menu & Prompt History Panel (Triggered by ☰) */}
+      {/* Dedicated History Panel (Triggered by the 3 horizontal bars below the Rust AI icon) */}
+      {historyOpen && (
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/85 space-y-3 shrink-0 view-enter">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+              <Clock className="w-3.5 h-3.5 text-[#6338F6] dark:text-[#A5B4FC]" />
+              <span>Conversation History</span>
+            </span>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onModeChange('general');
+                  onResetChat();
+                  setHistoryOpen(false);
+                }}
+                className="text-[11px] font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>New chat</span>
+              </button>
+              {promptHistory.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPromptHistory([])}
+                  className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Clear all</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {promptHistory.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400 py-2">
+              No saved chats yet. Ask Rust AI anything to build your history.
+            </p>
+          ) : (
+            <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+              {promptHistory.map((item) => (
+                <div
+                  key={item.id}
+                  className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-[#6338F6]/50 flex items-center justify-between gap-2.5 transition-colors"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistoryOpen(false);
+                      void handleStarterPromptClick(item.prompt);
+                    }}
+                    className="min-w-0 flex-1 text-left cursor-pointer"
+                  >
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                      {item.prompt}
+                    </p>
+                    <span className="text-[10.5px] text-slate-400">
+                      {item.timestamp} · {item.mode === 'matcher' ? 'Nest Match' : 'Assistant'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInput(item.prompt);
+                      setHistoryOpen(false);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#EEF2FF] dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-[#6338F6] dark:text-[#A5B4FC] text-[11px] font-semibold shrink-0 cursor-pointer"
+                  >
+                    Reuse
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Collapsible Menu & Modes Panel (Triggered by ...) */}
       {menuOpen && (
         <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/80 space-y-3.5 shrink-0 view-enter">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1426,7 +1534,20 @@ export function RustAgentPanel({
                             : 'bg-[#F5F8FF] dark:bg-slate-800/75 text-slate-800 dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/70'
                       }`}
                     >
-                      {msg.content || (isStreaming && !isUser ? 'Thinking...' : '')}
+                      {msg.content ? (
+                        msg.content
+                      ) : isStreaming && !isUser ? (
+                        <span
+                          className="inline-flex items-center gap-1.5 py-1 px-0.5"
+                          aria-label="Rust AI is drafting a reply"
+                        >
+                          <span className="typing-dot typing-dot-1 bg-[#6338F6] dark:bg-[#A5B4FC]" />
+                          <span className="typing-dot typing-dot-2 bg-[#6338F6] dark:bg-[#A5B4FC]" />
+                          <span className="typing-dot typing-dot-3 bg-[#6338F6] dark:bg-[#A5B4FC]" />
+                        </span>
+                      ) : (
+                        ''
+                      )}
                     </div>
 
                     {!isUser && msg.content && !isStreaming && (

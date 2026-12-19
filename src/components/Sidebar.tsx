@@ -15,6 +15,7 @@ interface SidebarProps {
   onSelectNest: (nestId: string) => void;
   onOpenEvents: () => void;
   onOpenRustMatcher: () => void;
+  onManageAccount?: () => void;
   user: UserProfile;
   mobileOpen: boolean;
   onCloseMobile: () => void;
@@ -28,6 +29,7 @@ export function Sidebar({
   onSelectNest,
   onOpenEvents,
   onOpenRustMatcher,
+  onManageAccount,
   user,
   mobileOpen,
   onCloseMobile,
@@ -71,8 +73,16 @@ export function Sidebar({
         </div>
       )}
 
-      {/* Card 1: Profile Banner & Stats Card (shared with Nests right sidebar) */}
-      <ProfileSummaryCard user={user} nests={nests} onNavigate={handleNavClick} />
+      {/* Card 1: Profile Banner & Stats Card */}
+      <ProfileSummaryCard
+        user={user}
+        nests={nests}
+        onNavigate={handleNavClick}
+        onManageAccount={() => {
+          onManageAccount?.();
+          onCloseMobile();
+        }}
+      />
 
       {/* Card 2: Your Nests + Community Events & AI Matchmaker */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-4 space-y-3.5">
@@ -152,7 +162,7 @@ export function Sidebar({
             }}
             className="w-full flex items-center gap-2.5 px-1.5 py-2 -mx-1.5 rounded-xl text-[12.5px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
           >
-            <Compass className="w-4 h-4 text-[#1EA1F2] shrink-0" />
+            <Compass className="w-4 h-4 text-[#5B43F6] dark:text-[#818CF8] shrink-0" />
             <span>AI Matchmaker</span>
           </button>
         </div>

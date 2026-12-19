@@ -11,6 +11,7 @@ interface ProfileInsightsModalProps {
   onToggleFollow: (authorId: string, authorName: string) => void;
   onOpenUserProfile: (profileIdOrName: string) => void;
   onOpenPlansModal: () => void;
+  insightsUnlocked?: boolean;
 }
 
 type BoostTierId = 'standard' | 'pro_boost' | 'spotlight';
@@ -79,25 +80,28 @@ export function ProfileInsightsModal({
   onToggleFollow,
   onOpenUserProfile,
   onOpenPlansModal,
+  insightsUnlocked = false,
 }: ProfileInsightsModalProps) {
-  const [insightsSubscribed, setInsightsSubscribed] = useState(false);
+  const [localUnlocked, setLocalUnlocked] = useState(false);
   const [activeBoost, setActiveBoost] = useState<BoostTierId>('standard');
 
   if (!open) return null;
+
+  const insightsSubscribed = insightsUnlocked || localUnlocked;
 
   const currentTier =
     BOOST_TIERS.find((t) => t.id === activeBoost) ?? BOOST_TIERS[0];
 
   const handleSelectBoost = (tierId: BoostTierId, requiresSub: boolean) => {
     if (requiresSub && !insightsSubscribed) {
-      setInsightsSubscribed(true);
+      onOpenPlansModal();
+      return;
     }
     setActiveBoost(tierId);
   };
 
   const handleSubscribeClick = () => {
-    setInsightsSubscribed(true);
-    setActiveBoost('pro_boost');
+    onOpenPlansModal();
   };
 
   return (
@@ -236,7 +240,18 @@ export function ProfileInsightsModal({
             </div>
 
             {!insightsSubscribed ? (
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-[#633BF5] via-[#6D35F6] to-[#7C3AED] shadow-[0_10px_24px_rgba(99,59,245,0.28)] flex items-center justify-between gap-3">
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={handleSubscribeClick}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleSubscribeClick();
+                  }
+                }}
+                className="p-4 rounded-2xl bg-gradient-to-r from-[#633BF5] via-[#6D35F6] to-[#7C3AED] hover:brightness-105 shadow-[0_10px_24px_rgba(99,59,245,0.28)] flex items-center justify-between gap-3 cursor-pointer transition-all"
+              >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-xs flex items-center justify-center shrink-0">
                     <Crown className="w-5 h-5 text-amber-300" />
@@ -253,7 +268,10 @@ export function ProfileInsightsModal({
 
                 <button
                   type="button"
-                  onClick={handleSubscribeClick}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSubscribeClick();
+                  }}
                   className="px-4 py-2 rounded-full bg-white hover:bg-indigo-50 text-[#633BF5] text-[12.5px] font-bold whitespace-nowrap shrink-0 shadow-xs transition-all active:scale-95 cursor-pointer"
                 >
                   Subscribe
@@ -267,12 +285,12 @@ export function ProfileInsightsModal({
                 <button
                   type="button"
                   onClick={() => {
-                    setInsightsSubscribed(false);
+                    setLocalUnlocked(false);
                     setActiveBoost('standard');
                   }}
                   className="text-[11px] font-semibold underline opacity-80 hover:opacity-100 cursor-pointer"
                 >
-                  Lock Preview
+                  Manage
                 </button>
               </div>
             )}
