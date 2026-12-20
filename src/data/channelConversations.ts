@@ -37,7 +37,7 @@ export const NEST_ICEBREAKER_SCRIPTS: Record<
     main: [
       "What's the most unexpectedly helpful way you used an AI tool this week? ✨",
       "Fresh ideas start small — share one creative project or sketch you're excited to try next!",
-      "Curious what's inspiring everyone today. Which app or workflow genuinely made your life easier lately? 💡",
+      "Curious what's inspiring everyone today. Which app or daily habit genuinely made your life easier lately? 💡",
     ],
     local: [
       "Hey neighbors! Anyone nearby up for a local coffee & sketch meetup? 👋",
@@ -71,7 +71,7 @@ export const NEST_ICEBREAKER_SCRIPTS: Record<
   },
   comm_startups: {
     main: [
-      "What tiny experiment or MVP are you most excited to test this week? 🚀",
+      "What small weekend project or fresh idea are you most excited to try this week? 🚀",
       "Early momentum starts with one honest chat — tell us what you're building in one friendly sentence!",
       "Founders learn fastest together. What's one helpful lesson you'd share with someone launching their first idea? 💡",
     ],
@@ -267,7 +267,7 @@ const RAW_CONVERSATIONS: Record<string, RawChatLine[]> = {
     },
     {
       authorId: 'u_ines',
-      content: 'Async Monday updates are gold. You can read them at your own pace with a mug of tea and reply thoughtfully.',
+      content: 'Read-at-your-own-pace Monday updates are gold. You can catch up with a mug of tea and reply whenever you are ready.',
       timestamp: '10:28',
     },
     {
@@ -753,7 +753,7 @@ const RAW_CONVERSATIONS: Record<string, RawChatLine[]> = {
     },
     {
       authorId: 'u_jennies',
-      content: 'Setting up fingerprint passkeys with my parents took five minutes—they were thrilled to stop memorizing tricky passwords!',
+      content: 'Setting up one-tap fingerprint sign-in with my parents took five minutes—they were thrilled to stop memorizing tricky passwords!',
       timestamp: '13:07',
       reactions: [{ emoji: '🙌', count: 8 }],
     },
@@ -859,7 +859,7 @@ const RAW_CONVERSATIONS: Record<string, RawChatLine[]> = {
   ch_cyber_local: [
     {
       authorId: 'u_aisha',
-      content: 'Hey neighbors! We just hosted our monthly "Tea & Safe Phones" drop-in at the community library—14 seniors left feeling confident with passkeys!',
+      content: 'Hey neighbors! We just hosted our monthly "Tea & Safe Phones" drop-in at the community library—14 seniors left feeling confident signing in without tricky passwords!',
       timestamp: '15:04',
       reactions: [{ emoji: '✨', count: 9 }],
     },

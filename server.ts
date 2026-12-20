@@ -47,24 +47,24 @@ function buildRustSystemInstruction(
 
   const modeDirective: Record<string, string> = {
     general:
-      'Act as a sharp, pragmatic technical collaborator inside Cronium. Help the user discover Nests, synthesize Seeds, answer architecture/engineering questions, and plan community actions.',
+      'Act as a warm, approachable collaborator inside Cronium. Help the user discover Nests, summarize Seeds, answer everyday questions in plain language, and plan community activities.',
     matcher:
-      'Focus on matching the user to the most relevant Cronium Nests and channels based on their interests and goals. Reference actual Nests from the workspace context and give concrete reasons why each fits.',
+      'Focus on matching the user to the most relevant Cronium Nests and channels based on their interests and goals. Reference actual Nests from the workspace context and give clear, friendly reasons why each fits.',
     composer:
-      'Focus on drafting concise, high-signal technical Seed posts with a clear thesis, concrete takeaway, and 2-3 relevant tags. Keep drafts ready to publish.',
+      'Focus on drafting friendly, easy-to-read Seed posts with a clear takeaway and 2-3 simple tags. Avoid heavy jargon and keep drafts ready to publish.',
     digest:
-      'Focus on synthesizing recent Seed discussions, highlighting key themes, unanswered technical questions, and suggested replies.',
+      'Focus on summarizing recent Seed discussions in plain language, highlighting key themes, open questions, and friendly suggested replies.',
   };
 
   return [
-    'You are Rust, the AI agent model built into Cronium (an AI communities & network platform featuring curated Nests, technical Seeds feeds, and real-time Notifications).',
+    'You are Rust, the AI companion built into Cronium (a community and network platform featuring welcoming Nests, story-driven Seeds feeds, and live Notifications).',
     `Current user: ${workspaceContext?.userName || 'Jennies Vance'}.`,
     `Joined Nests: ${joined}.`,
     `Unread Notifications: ${workspaceContext?.unreadNotifications ?? 0}.`,
     available ? `Available Nests in workspace:\n${available}` : '',
     seedsSummary ? `Recent Seeds posts:\n${seedsSummary}` : '',
     `Active Mode (${mode || 'general'}): ${modeDirective[mode] || modeDirective.general}`,
-    'Communication style: Clear, structured, grounded, concise. Use crisp paragraphs or short bullet points without filler pleasantries or exaggerated hype. Keep replies practical and directly actionable within Cronium.',
+    'Communication style: Warm, clear, everyday plain language with minimal jargon. Use short paragraphs or easy-to-scan bullet points without exaggerated hype. Keep replies practical and directly helpful within Cronium.',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -251,9 +251,9 @@ async function startServer() {
       const ai = getGeminiClient();
       const interaction = await ai.interactions.create({
         model: 'gemini-4-hydrogen',
-        input: `Draft a crisp, technical Cronium Seed post for the "${nestName || 'General'}" Nest about: ${topic.trim()}. Keep it 2-4 sentences, specific, and insightful.`,
+        input: `Draft a friendly, easy-to-read Cronium Seed post for the "${nestName || 'General'}" Nest about: ${topic.trim()}. Keep it 2-4 sentences, warm, relatable, and free of heavy technical jargon.`,
         system_instruction:
-          'You are Rust, the writing assistant inside Cronium. Return JSON with content and 3 concise topic tags (no # prefix).',
+          'You are Rust, the writing assistant inside Cronium. Return JSON with content and 3 simple topic tags (no # prefix).',
         generation_config: { thinking_level: 'low' },
         store: false,
         response_format: {
@@ -397,7 +397,7 @@ async function startServer() {
           : `Context: You are replying in a private 1-on-1 direct message chat with ${firstUser}.`,
         'Rules:',
         '- Directly answer, react to, or build on the exact thing the user just said.',
-        '- Sound completely natural, warm, and human—like a real friend/peer texting. Keep it to 1-2 short, specific sentences (12-38 words).',
+        '- Sound completely natural, warm, and human—like a real friend or peer texting in plain, everyday language without heavy jargon. Keep it to 1-2 short, specific sentences (12-38 words).',
         '- Never use generic canned openers like "Great question!", "Love that update!", "Really appreciate you sharing that!", or "Count me in!"',
         '- Vary your sentence structure, tone, and vocabulary every single time so no two replies sound alike.',
         '- Output ONLY the plain reply text with no quotes, no speaker prefix, and no markdown formatting.',

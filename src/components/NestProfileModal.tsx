@@ -16,7 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { PEER_PROFILES } from '../data/croniumData';
-import type { Nest } from '../types/cronium';
+import type { Nest, UserProfile } from '../types/cronium';
+import { AiPeoplePromptPanel } from './AiPeoplePromptPanel';
 import { Avatar } from './Avatar';
 
 import mediaDesk from '../assets/images/cover_design_desk_1797521384586.jpg';
@@ -121,6 +122,11 @@ function buildNestLinks(nest: Nest): NestSharedLink[] {
 interface NestProfileModalProps {
   open: boolean;
   nest: Nest;
+  currentUser: UserProfile;
+  followedAuthorIds: string[];
+  onToggleFollow: (authorId: string, authorName: string) => void;
+  onMessagePeer: (peerId: string) => void;
+  onOpenUserProfile: (profileIdOrName: string) => void;
   initialFocus?: 'top' | 'invite';
   onClose: () => void;
   onUpdateNest: (
@@ -133,6 +139,11 @@ interface NestProfileModalProps {
 export function NestProfileModal({
   open,
   nest,
+  currentUser,
+  followedAuthorIds,
+  onToggleFollow,
+  onMessagePeer,
+  onOpenUserProfile,
   initialFocus = 'top',
   onClose,
   onUpdateNest,
@@ -147,7 +158,7 @@ export function NestProfileModal({
   const [copiedInviteLink, setCopiedInviteLink] = useState(false);
   const [copiedSharedLinkId, setCopiedSharedLinkId] = useState<string | null>(null);
   const [inviteSearch, setInviteSearch] = useState('');
-  const [aiMatchBoost, setAiMatchBoost] = useState(false);
+  const [aiPromptOpen, setAiPromptOpen] = useState(false);
   const [selectedPeerIds, setSelectedPeerIds] = useState<string[]>([]);
   const [inviteToast, setInviteToast] = useState<string | null>(null);
 
@@ -165,6 +176,7 @@ export function NestProfileModal({
     setLightboxMedia(null);
     setCopiedInviteLink(false);
     setInviteSearch('');
+    setAiPromptOpen(false);
     setSelectedPeerIds([]);
     setInviteToast(null);
 
@@ -217,13 +229,8 @@ export function NestProfileModal({
   const invitablePeers = useMemo(() => {
     const existingIds = new Set(nest.members.map((m) => m.id));
     const q = inviteSearch.trim().toLowerCase();
-    const nestKeywords = new Set(
-      [...nest.tags, ...nest.name.split(/\s+/)]
-        .map((t) => t.toLowerCase())
-        .filter((t) => t.length >= 3)
-    );
 
-    const list = Object.values(PEER_PROFILES).filter((p) => {
+    return Object.values(PEER_PROFILES).filter((p) => {
       if (existingIds.has(p.id)) return false;
       if (!q) return true;
       return (
@@ -235,23 +242,7 @@ export function NestProfileModal({
         p.location.toLowerCase().includes(q)
       );
     });
-
-    if (aiMatchBoost) {
-      return [...list].sort((a, b) => {
-        const score = (peer: typeof a) => {
-          const text = `${peer.role} ${peer.organization} ${peer.bio} ${peer.skills.join(' ')}`.toLowerCase();
-          let s = peer.status === 'online' ? 2 : 0;
-          nestKeywords.forEach((kw) => {
-            if (text.includes(kw)) s += 3;
-          });
-          return s;
-        };
-        return score(b) - score(a);
-      });
-    }
-
-    return list;
-  }, [nest.members, nest.tags, nest.name, inviteSearch, aiMatchBoost]);
+  }, [nest.members, inviteSearch]);
 
   if (!open) return null;
 
@@ -635,114 +626,127 @@ export function NestProfileModal({
               </div>
             )}
 
-            {/* Search Input + AI Sparkle Boost */}
-            <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
-              <input
-                type="text"
-                value={inviteSearch}
-                onChange={(e) => setInviteSearch(e.target.value)}
-                placeholder="Name, @handle, or email..."
-                className="w-full h-11 pl-10 pr-12 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B43F6]"
+            {aiPromptOpen ? (
+              <AiPeoplePromptPanel
+                initialQuery={inviteSearch}
+                currentUser={currentUser}
+                followedAuthorIds={followedAuthorIds}
+                onToggleFollow={onToggleFollow}
+                onMessagePeer={(peerId) => {
+                  onClose();
+                  onMessagePeer(peerId);
+                }}
+                onOpenUserProfile={(profileIdOrName) => {
+                  onClose();
+                  onOpenUserProfile(profileIdOrName);
+                }}
+                onBack={() => setAiPromptOpen(false)}
               />
-              <button
-                type="button"
-                onClick={() => setAiMatchBoost((b) => !b)}
-                title={
-                  aiMatchBoost
-                    ? 'Showing top Nest matches first'
-                    : 'Rank best-fit people for this Nest'
-                }
-                className={`absolute right-1.5 w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
-                  aiMatchBoost
-                    ? 'bg-[#5B43F6] text-white shadow-xs'
-                    : 'bg-[#F3EFFF] dark:bg-indigo-950/70 text-[#5B43F6] dark:text-[#818CF8] hover:bg-[#E7DFFF]'
-                }`}
-              >
-                <Sparkles className="w-4 h-4" />
-              </button>
-            </div>
+            ) : (
+              <>
+                {/* Search Input + AI Star Button */}
+                <div className="relative flex items-center">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={inviteSearch}
+                    onChange={(e) => setInviteSearch(e.target.value)}
+                    placeholder="Name, @handle, or email..."
+                    className="w-full h-11 pl-10 pr-12 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B43F6]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAiPromptOpen(true)}
+                    title="Find people with AI prompt"
+                    aria-label="Open AI people prompt"
+                    className="absolute right-1.5 w-8 h-8 rounded-xl bg-[#F3EFFF] dark:bg-indigo-950/70 text-[#5B43F6] dark:text-[#818CF8] hover:bg-[#E7DFFF] flex items-center justify-center transition-all cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                  </button>
+                </div>
 
-            {/* Candidate People Stack */}
-            <div className="space-y-2">
-              {invitablePeers.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
-                  Everyone matching this search is already in this nest.
-                </p>
-              ) : (
-                invitablePeers.slice(0, 6).map((peer) => {
-                  const isSelected = selectedPeerIds.includes(peer.id);
-                  return (
-                    <div
-                      key={peer.id}
-                      className={`px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2.5 transition-colors ${
-                        isSelected
-                          ? 'border-[#5B43F6]/45 bg-[#F8F6FF] dark:bg-indigo-950/25'
-                          : 'border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar
-                          name={peer.name}
-                          src={peer.avatar}
-                          size="md"
-                          shape="circle"
-                        />
-                        <div className="min-w-0">
-                          <div className="text-[13.5px] font-bold text-slate-900 dark:text-white truncate">
-                            {peer.name}
+                {/* Candidate People Stack */}
+                <div className="space-y-2">
+                  {invitablePeers.length === 0 ? (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+                      Everyone matching this search is already in this nest.
+                    </p>
+                  ) : (
+                    invitablePeers.slice(0, 6).map((peer) => {
+                      const isSelected = selectedPeerIds.includes(peer.id);
+                      return (
+                        <div
+                          key={peer.id}
+                          className={`px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2.5 transition-colors ${
+                            isSelected
+                              ? 'border-[#5B43F6]/45 bg-[#F8F6FF] dark:bg-indigo-950/25'
+                              : 'border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Avatar
+                              name={peer.name}
+                              src={peer.avatar}
+                              size="md"
+                              shape="circle"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[13.5px] font-bold text-slate-900 dark:text-white truncate">
+                                {peer.name}
+                              </div>
+                              <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate">
+                                {peer.role} · {peer.organization}
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate">
-                            {peer.role} · {peer.organization}
-                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => togglePeerSelection(peer.id)}
+                            className={`h-8 px-3 rounded-full text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#5B43F6] text-white'
+                                : 'bg-[#F3F4F6] dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            {isSelected ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Added</span>
+                              </>
+                            ) : (
+                              <>
+                                <UserPlus className="w-3.5 h-3.5" />
+                                <span>Add</span>
+                              </>
+                            )}
+                          </button>
                         </div>
-                      </div>
+                      );
+                    })
+                  )}
+                </div>
 
-                      <button
-                        type="button"
-                        onClick={() => togglePeerSelection(peer.id)}
-                        className={`h-8 px-3 rounded-full text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#5B43F6] text-white'
-                            : 'bg-[#F3F4F6] dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        {isSelected ? (
-                          <>
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Added</span>
-                          </>
-                        ) : (
-                          <>
-                            <UserPlus className="w-3.5 h-3.5" />
-                            <span>Add</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Full-Width Invite Button */}
-            <button
-              type="button"
-              onClick={handleInviteSelected}
-              disabled={selectedPeerIds.length === 0}
-              className={`w-full h-11 rounded-2xl text-[13.5px] font-bold flex items-center justify-center gap-2 transition-all ${
-                selectedPeerIds.length > 0
-                  ? 'bg-[#5B43F6] hover:bg-[#4A32E5] text-white shadow-xs cursor-pointer'
-                  : 'bg-[#F3F4F6] dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-default'
-              }`}
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>
-                {selectedPeerIds.length > 0
-                  ? `Invite (${selectedPeerIds.length})`
-                  : 'Invite'}
-              </span>
-            </button>
+                {/* Full-Width Invite Button */}
+                <button
+                  type="button"
+                  onClick={handleInviteSelected}
+                  disabled={selectedPeerIds.length === 0}
+                  className={`w-full h-11 rounded-2xl text-[13.5px] font-bold flex items-center justify-center gap-2 transition-all ${
+                    selectedPeerIds.length > 0
+                      ? 'bg-[#5B43F6] hover:bg-[#4A32E5] text-white shadow-xs cursor-pointer'
+                      : 'bg-[#F3F4F6] dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-default'
+                  }`}
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>
+                    {selectedPeerIds.length > 0
+                      ? `Invite (${selectedPeerIds.length})`
+                      : 'Invite'}
+                  </span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 

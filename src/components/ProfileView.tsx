@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  Award,
-  Bot,
   Building2,
   CalendarCheck,
   Camera,
@@ -19,20 +18,19 @@ import {
   FileText,
   Gift,
   Handshake,
+  Landmark,
   Link2,
-  Loader2,
   MapPin,
   MessageCircle,
   MoreHorizontal,
-  Plus,
-  QrCode,
+  Navigation,
   Settings,
   Share2,
   Sparkles,
   Sun,
-  Trash2,
   TrendingUp,
   Trophy,
+  Upload,
   User,
   X,
   Zap,
@@ -45,9 +43,15 @@ import type {
   ReactionType,
   SeedPost,
   UserProfile,
-  VerifiedLink,
 } from '../types/cronium';
 import { Avatar } from './Avatar';
+import {
+  EditHighlightsModal,
+  EditVerifiedLinksModal,
+  HighlightIcon,
+  MiniBrandIcon,
+  resolveHighlightIconKey,
+} from './ProfileEditDetailsModals';
 import {
   CommunitiesModal,
   ConnectionsModal,
@@ -72,6 +76,7 @@ interface ProfileViewProps {
   isOwnProfile: boolean;
   currentUserId: string;
   currentUserName: string;
+  currentUserAvatar?: string;
   darkMode: boolean;
   onSetDarkMode: (dark: boolean) => void;
   nests: Nest[];
@@ -111,78 +116,6 @@ function VerifiedBadge({
   const variant = resolveUserBadgeVariant(tier, color);
   if (!variant) return null;
   return <ScallopedVerifyBadge variant={variant} size="md" />;
-}
-
-/** Realistic official-style brand SVG icons for Verified Links */
-function PlatformIcon({ platform }: { platform: string }) {
-  const lower = platform.toLowerCase();
-
-  // Official-style Gmail multicolor M logo
-  if (lower.includes('mail')) {
-    return (
-      <span className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-2xs flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 48 48" className="w-6 h-6" aria-hidden="true">
-          <path
-            fill="#4285F4"
-            d="M6 15.5V36a3 3 0 0 0 3 3h5V22.4L6 15.5Z"
-          />
-          <path
-            fill="#34A853"
-            d="M42 15.5V36a3 3 0 0 1-3 3h-5V22.4l8-6.9Z"
-          />
-          <path
-            fill="#FBBC05"
-            d="M34 22.4V11.8l5.1-3.8A3.2 3.2 0 0 1 44 10.6v4.9l-10 6.9Z"
-          />
-          <path
-            fill="#EA4335"
-            d="M14 22.4V11.8L24 19.3l10-7.5v10.6L24 29.8 14 22.4Z"
-          />
-          <path
-            fill="#C5221F"
-            d="M4 10.6A3.2 3.2 0 0 1 8.9 8L14 11.8v10.6L4 15.5v-4.9Z"
-          />
-        </svg>
-      </span>
-    );
-  }
-
-  // Official-style LinkedIn blue badge with crisp "in" glyph
-  if (lower.includes('linkedin')) {
-    return (
-      <span className="w-10 h-10 rounded-xl bg-[#0A66C2] shadow-2xs flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" className="w-5 h-5" fill="white" aria-hidden="true">
-          <path d="M6.94 8.5H3.56V19.5H6.94V8.5ZM5.25 3.5C4.14 3.5 3.25 4.39 3.25 5.5C3.25 6.6 4.14 7.5 5.25 7.5C6.35 7.5 7.25 6.6 7.25 5.5C7.25 4.39 6.35 3.5 5.25 3.5ZM20.44 13.02C20.44 9.88 18.76 8.22 16.16 8.22C14.37 8.22 13.48 9.2 13.02 9.93V8.5H9.65C9.7 9.45 9.65 19.5 9.65 19.5H13.02V13.36C13.02 13.02 13.05 12.69 13.15 12.45C13.42 11.78 14.03 11.09 15.07 11.09C16.41 11.09 17.06 12.11 17.06 13.61V19.5H20.44V13.02Z" />
-        </svg>
-      </span>
-    );
-  }
-
-  // Official-style GitHub dark tile with authentic Octocat silhouette
-  if (lower.includes('github')) {
-    return (
-      <span className="w-10 h-10 rounded-xl bg-[#181717] dark:bg-[#0D1117] border border-slate-800 shadow-2xs flex items-center justify-center shrink-0">
-        <svg viewBox="0 0 24 24" className="w-6 h-6" fill="white" aria-hidden="true">
-          <path
-            fillRule="evenodd"
-            clipRule="evenodd"
-            d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
-          />
-        </svg>
-      </span>
-    );
-  }
-
-  // Detailed Website / Research Globe icon
-  return (
-    <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#EEF2FF] to-[#E0E7FF] dark:from-indigo-950 dark:to-slate-800 border border-indigo-200/80 dark:border-indigo-800/70 shadow-2xs flex items-center justify-center shrink-0">
-      <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" aria-hidden="true">
-        <circle cx="12" cy="12" r="9.25" fill="#4F46E5" fillOpacity="0.14" stroke="#4F46E5" strokeWidth="1.7" />
-        <ellipse cx="12" cy="12" rx="4.2" ry="9.25" stroke="#4F46E5" strokeWidth="1.5" />
-        <path d="M3.3 9h17.4M3.3 15h17.4" stroke="#4F46E5" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    </span>
-  );
 }
 
 /** Purple Star-Shield Mission Badge matching Image 4 */
@@ -257,11 +190,83 @@ function GiftPromoIllustration() {
   );
 }
 
+function ProfileQrMatrixSvg({ seed }: { seed: string }) {
+  const modules = useMemo(() => {
+    const size = 21;
+    let hash = 2166136261;
+    for (let i = 0; i < seed.length; i++) {
+      hash ^= seed.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+
+    const cells: Array<{ x: number; y: number }> = [];
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        // Reserve 7x7 finder corners + 1px quiet separator
+        const inTopLeft = x < 8 && y < 8;
+        const inTopRight = x >= size - 8 && y < 8;
+        const inBottomLeft = x < 8 && y >= size - 8;
+        // Reserve center 5x5 for the lavender emblem badge
+        const inCenter = x >= 8 && x <= 12 && y >= 8 && y <= 12;
+        if (inTopLeft || inTopRight || inBottomLeft || inCenter) continue;
+
+        // Deterministic pseudo-random bit with balanced visual density (~56%)
+        const mix = Math.imul(hash ^ ((x + 1) * 374761393) ^ ((y + 1) * 668265263), 1274126177);
+        const bit = ((mix >>> 16) ^ mix) & 0xff;
+        if (bit < 142 || (x === 6 && y % 2 === 0) || (y === 6 && x % 2 === 0)) {
+          cells.push({ x, y });
+        }
+      }
+    }
+    return cells;
+  }, [seed]);
+
+  const finderOrigins = [
+    { x: 0, y: 0 },
+    { x: 14, y: 0 },
+    { x: 0, y: 14 },
+  ];
+
+  return (
+    <div className="relative w-full aspect-square max-w-[236px] mx-auto select-none">
+      <svg viewBox="0 0 21 21" className="w-full h-full" aria-hidden="true">
+        {finderOrigins.map((origin) => (
+          <g key={`${origin.x}-${origin.y}`} transform={`translate(${origin.x}, ${origin.y})`}>
+            <rect x="0" y="0" width="7" height="7" rx="1.6" fill="#0F172A" />
+            <rect x="1.15" y="1.15" width="4.7" height="4.7" rx="0.95" fill="#FFFFFF" />
+            <rect x="2.15" y="2.15" width="2.7" height="2.7" rx="0.55" fill="#0F172A" />
+          </g>
+        ))}
+
+        {modules.map((cell) => (
+          <rect
+            key={`${cell.x}-${cell.y}`}
+            x={cell.x + 0.08}
+            y={cell.y + 0.08}
+            width="0.84"
+            height="0.84"
+            rx="0.24"
+            fill="#0F172A"
+          />
+        ))}
+      </svg>
+
+      {/* Centered Lavender Badge with Purple Arrow Icon */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <div className="w-11 h-11 rounded-2xl bg-[#F3EFFF] border-2 border-white shadow-[0_4px_12px_rgba(107,51,250,0.14)] flex items-center justify-center">
+          <Navigation className="w-5 h-5 text-[#6B33FA] fill-[#6B33FA] -rotate-45 translate-x-[0.5px] -translate-y-[0.5px]" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ProfileView({
   profile: user,
   isOwnProfile,
   currentUserId,
   currentUserName,
+  currentUserAvatar,
   darkMode,
   onSetDarkMode,
   nests,
@@ -291,11 +296,11 @@ export function ProfileView({
   onDeleteSeed,
 }: ProfileViewProps) {
   const [editing, setEditing] = useState(false);
+  const highlightsSectionRef = useRef<HTMLElement | null>(null);
   const [editName, setEditName] = useState(user.name);
   const [editRole, setEditRole] = useState(user.role);
   const [editOrg, setEditOrg] = useState(user.organization);
   const [editLocation, setEditLocation] = useState(user.location);
-  const [editEmail, setEditEmail] = useState(user.email);
   const [editBio, setEditBio] = useState(user.bio);
 
   const [insightsRange, setInsightsRange] = useState<'7d' | '30d'>('30d');
@@ -306,6 +311,7 @@ export function ProfileView({
   const [showAllHighlights, setShowAllHighlights] = useState(false);
   const [postsSort, setPostsSort] = useState<'recent' | 'top'>('recent');
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrMode, setQrMode] = useState<'connect' | 'handshake'>('connect');
   const [qrMaxBrightness, setQrMaxBrightness] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -325,21 +331,6 @@ export function ProfileView({
   const [membershipTierOpen, setMembershipTierOpen] = useState(false);
   const [returnToInsights, setReturnToInsights] = useState(false);
   const [insightsSubUnlocked, setInsightsSubUnlocked] = useState(false);
-
-  // AI Bio Synthesis
-  const [synthesizingBio, setSynthesizingBio] = useState(false);
-  const [bioError, setBioError] = useState<string | null>(null);
-
-  // Add Link
-  const [newLinkLabel, setNewLinkLabel] = useState('');
-  const [newLinkUrl, setNewLinkUrl] = useState('');
-  const [newLinkPlatform, setNewLinkPlatform] = useState('LinkedIn');
-
-  // Add Achievement
-  const [newAchTitle, setNewAchTitle] = useState('');
-  const [newAchOrg, setNewAchOrg] = useState('');
-  const [newAchYear, setNewAchYear] = useState('2026');
-  const [newAchSummary, setNewAchSummary] = useState('');
 
   useEffect(() => {
     setCoverFailed(false);
@@ -416,25 +407,8 @@ export function ProfileView({
     setEditRole(user.role);
     setEditOrg(user.organization);
     setEditLocation(user.location);
-    setEditEmail(user.email);
     setEditBio(user.bio);
-    setEditing((prev) => !prev);
-  };
-
-  const handleImageFileUpload = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    field: 'avatar' | 'coverImage'
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUpdateProfile({ [field]: reader.result });
-        if (field === 'coverImage') setCoverFailed(false);
-      }
-    };
-    reader.readAsDataURL(file);
+    setEditing(true);
   };
 
   const handleSaveProfile = (e: React.FormEvent) => {
@@ -444,81 +418,9 @@ export function ProfileView({
       role: editRole.trim() || user.role,
       organization: editOrg.trim() || user.organization,
       location: editLocation.trim() || user.location,
-      email: editEmail.trim() || user.email,
       bio: editBio.trim() || user.bio,
     });
     setEditing(false);
-  };
-
-  const handleSynthesizeBio = async () => {
-    setSynthesizingBio(true);
-    setBioError(null);
-    try {
-      const res = await fetch('/api/rust/polish-bio', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: user.name,
-          role: user.role,
-          organization: user.organization,
-          currentBio: editBio || user.bio,
-          achievements: user.achievements.map((a) => `${a.title} (${a.organization})`),
-          skills: user.skills,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not polish bio.');
-      }
-      if (data.bio) {
-        onUpdateProfile({ bio: data.bio });
-        setEditBio(data.bio);
-      }
-    } catch (err: unknown) {
-      setBioError(err instanceof Error ? err.message : 'Unable to reach Rust.');
-    } finally {
-      setSynthesizingBio(false);
-    }
-  };
-
-  const handleAddLink = (e: React.FormEvent) => {
-    e.preventDefault();
-    const label = newLinkLabel.trim();
-    const rawUrl = newLinkUrl.trim();
-    if (!label || !rawUrl) return;
-    const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-    const created: VerifiedLink = {
-      id: `link_${Date.now()}`,
-      label,
-      url: normalizedUrl,
-      platform: newLinkPlatform,
-    };
-    onUpdateProfile({ verifiedLinks: [...user.verifiedLinks, created] });
-    setNewLinkLabel('');
-    setNewLinkUrl('');
-  };
-
-  const handleRemoveLink = (id: string) => {
-    onUpdateProfile({
-      verifiedLinks: user.verifiedLinks.filter((l) => l.id !== id),
-    });
-  };
-
-  const handleAddAchievement = (e: React.FormEvent) => {
-    e.preventDefault();
-    const title = newAchTitle.trim();
-    if (!title) return;
-    const created: ProfileAchievement = {
-      id: `ach_${Date.now()}`,
-      title,
-      organization: newAchOrg.trim() || user.organization,
-      year: newAchYear.trim() || '2026',
-      summary: newAchSummary.trim() || 'Verified milestone published on Cronium Executive Profile.',
-    };
-    onUpdateProfile({ achievements: [created, ...user.achievements] });
-    setNewAchTitle('');
-    setNewAchOrg('');
-    setNewAchSummary('');
   };
 
   // Earn Nests 6 Missions (matching Images 4 & 5)
@@ -558,7 +460,7 @@ export function ProfileView({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* LEFT/MAIN COLUMN (Hero, Verified Links, Highlights, Posts) */}
         <div className="xl:col-span-7 space-y-4 min-w-0">
-          {/* 1. HERO PROFILE CARD (Unique Cover + Image 6 Peer Layout) */}
+          {/* 1. HERO PROFILE CARD */}
           <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
             {/* Unique Profile Cover Photo Banner (Clickable on own profile to open Profile Cover Background modal) */}
             <div className="relative h-40 sm:h-48 w-full bg-slate-900 overflow-hidden group">
@@ -748,7 +650,7 @@ export function ProfileView({
                         className="h-10 px-5 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[13.5px] font-bold text-slate-900 dark:text-white shadow-[0_2px_8px_rgba(15,23,42,0.04)] inline-flex items-center gap-2 transition-colors cursor-pointer"
                       >
                         <Edit3 className="w-4 h-4 text-slate-600 dark:text-slate-300" strokeWidth={1.9} />
-                        <span>{editing ? 'Close Editor' : 'Edit Profile'}</span>
+                        <span>Edit Profile</span>
                       </button>
                       <button
                         type="button"
@@ -819,156 +721,53 @@ export function ProfileView({
               </div>
 
               {/* Name, Verified Checkmark, Status Pill & Bio */}
-              {!editing ? (
-                <div className="mt-3.5 space-y-2.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h1 className="text-2xl leading-none font-extrabold tracking-tight text-slate-900 dark:text-white">
-                          {user.name}
-                        </h1>
-                        <VerifiedBadge tier={user.tier} color={user.verifiedColor} />
-                      </div>
-                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                        {user.handle}
-                      </div>
-                    </div>
-
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 shrink-0">
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          user.status === 'online' ? 'bg-emerald-500' : 'bg-orange-500'
-                        }`}
-                      />
-                      <span>{user.status === 'online' ? 'Online' : 'Just Away'}</span>
-                    </span>
-                  </div>
-
-                  <div className="pt-1">
-                    <p className="text-[14px] font-bold text-slate-900 dark:text-white">
-                      {user.role}
-                    </p>
-                    <p className="text-[13.5px] text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
-                      {user.bio}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400 pt-0.5">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{user.organization}</span>
-                    </span>
-                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                      |
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{user.location}</span>
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={handleSaveProfile} className="mt-4 space-y-3">
-                  {/* Profile & Cover Photo Uploaders */}
-                  <div className="flex flex-wrap items-center gap-2 pb-1">
-                    <label className="h-8 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer">
-                      <Camera className="w-3.5 h-3.5 text-[#4F39F6] dark:text-[#818CF8]" />
-                      <span>Upload Avatar</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => handleImageFileUpload(e, 'avatar')}
-                        className="hidden"
-                      />
-                    </label>
-                    <label className="h-8 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer">
-                      <Camera className="w-3.5 h-3.5 text-[#4F39F6] dark:text-[#818CF8]" />
-                      <span>Upload Cover Photo</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => handleImageFileUpload(e, 'coverImage')}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input
-                      type="text"
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      placeholder="Full Name"
-                      className="h-9 px-3 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white"
-                    />
-                    <input
-                      type="text"
-                      value={editRole}
-                      onChange={(e) => setEditRole(e.target.value)}
-                      placeholder="Headline / Role"
-                      className="h-9 px-3 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white"
-                    />
-                    <input
-                      type="text"
-                      value={editOrg}
-                      onChange={(e) => setEditOrg(e.target.value)}
-                      placeholder="Organization"
-                      className="h-9 px-3 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white"
-                    />
-                    <input
-                      type="text"
-                      value={editLocation}
-                      onChange={(e) => setEditLocation(e.target.value)}
-                      placeholder="Location"
-                      className="h-9 px-3 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white"
-                    />
-                    <input
-                      type="email"
-                      value={editEmail}
-                      onChange={(e) => setEditEmail(e.target.value)}
-                      placeholder="Work Email"
-                      className="sm:col-span-2 h-9 px-3 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white"
-                    />
-                  </div>
-                  <textarea
-                    rows={3}
-                    value={editBio}
-                    onChange={(e) => setEditBio(e.target.value)}
-                    placeholder="Executive bio..."
-                    className="w-full p-3 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white resize-none"
-                  />
-                  {bioError && <p className="text-xs text-red-600 dark:text-red-400">{bioError}</p>}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={handleSynthesizeBio}
-                      disabled={synthesizingBio}
-                      className="h-8 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      {synthesizingBio ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#4F39F6]" />
-                      ) : (
-                        <Bot className="w-3.5 h-3.5 text-[#4F39F6] dark:text-[#818CF8]" />
-                      )}
-                      <span>Polish Bio with Rust</span>
-                    </button>
+              <div className="mt-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setEditing(false)}
-                        className="h-8 px-3 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        className="h-8 px-4 rounded-xl bg-[#4F39F6] hover:bg-[#432DD7] text-white text-xs font-semibold cursor-pointer"
-                      >
-                        Save Changes
-                      </button>
+                      <h1 className="text-2xl leading-none font-extrabold tracking-tight text-slate-900 dark:text-white">
+                        {user.name}
+                      </h1>
+                      <VerifiedBadge tier={user.tier} color={user.verifiedColor} />
+                    </div>
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                      {user.handle}
                     </div>
                   </div>
-                </form>
-              )}
+
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 shrink-0">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        user.status === 'online' ? 'bg-emerald-500' : 'bg-orange-500'
+                      }`}
+                    />
+                    <span>{user.status === 'online' ? 'Online' : 'Just Away'}</span>
+                  </span>
+                </div>
+
+                <div className="pt-1">
+                  <p className="text-[14px] font-bold text-slate-900 dark:text-white">
+                    {user.role}
+                  </p>
+                  <p className="text-[13.5px] text-slate-600 dark:text-slate-300 leading-relaxed mt-1">
+                    {user.bio}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400 pt-0.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                    <span>{user.organization}</span>
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                    |
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                    <span>{user.location}</span>
+                  </span>
+                </div>
+              </div>
 
               {/* 3-Column Summary Stat Box */}
               <div className="mt-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-[#FAFBFD]/60 dark:bg-slate-950/40 grid grid-cols-3 divide-x divide-slate-200/90 dark:divide-slate-800">
@@ -1000,7 +799,15 @@ export function ProfileView({
 
                 <button
                   type="button"
-                  onClick={() => setShowAllHighlights(true)}
+                  onClick={() => {
+                    setShowAllHighlights(true);
+                    window.requestAnimationFrame(() => {
+                      highlightsSectionRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start',
+                      });
+                    });
+                  }}
                   className="py-3.5 px-2 text-center hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer last:rounded-r-2xl"
                 >
                   <div className="text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white">
@@ -1027,11 +834,11 @@ export function ProfileView({
               {isOwnProfile && (
                 <button
                   type="button"
-                  onClick={() => setEditingLinks((prev) => !prev)}
+                  onClick={() => setEditingLinks(true)}
                   className="h-8 px-3.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span>{editingLinks ? 'Done' : 'Edit'}</span>
+                  <span>Edit</span>
                 </button>
               )}
             </div>
@@ -1040,7 +847,7 @@ export function ProfileView({
               {/* Work Email Row */}
               <div className="px-5 py-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <PlatformIcon platform="email" />
+                  <MiniBrandIcon platform="email" size="md" />
                   <div className="min-w-0">
                     <div className="text-xs text-slate-500 dark:text-slate-400">Work Email</div>
                     <div className="text-[13.5px] font-semibold text-slate-900 dark:text-white truncate">
@@ -1080,7 +887,7 @@ export function ProfileView({
                     className="px-5 py-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <PlatformIcon platform={link.platform} />
+                      <MiniBrandIcon platform={link.platform} size="md" />
                       <div className="min-w-0">
                         <div className="text-xs text-slate-500 dark:text-slate-400">
                           {link.label}
@@ -1112,64 +919,18 @@ export function ProfileView({
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
-                      {isOwnProfile && editingLinks && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveLink(link.id)}
-                          aria-label={`Remove ${link.label}`}
-                          className="w-8 h-8 rounded-full border border-red-200 dark:border-red-900/60 flex items-center justify-center text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
                     </div>
                   </div>
                 );
               })}
             </div>
-
-            {/* Inline Add Verified Link Form */}
-            {isOwnProfile && editingLinks && (
-              <form
-                onSubmit={handleAddLink}
-                className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/60 flex flex-wrap items-center gap-2"
-              >
-                <select
-                  value={newLinkPlatform}
-                  onChange={(e) => setNewLinkPlatform(e.target.value)}
-                  className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200"
-                >
-                  <option value="LinkedIn">LinkedIn</option>
-                  <option value="GitHub">GitHub</option>
-                </select>
-                <input
-                  type="text"
-                  value={newLinkLabel}
-                  onChange={(e) => setNewLinkLabel(e.target.value)}
-                  placeholder="Label (e.g. GitHub Profile)"
-                  className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white flex-1 min-w-[120px]"
-                />
-                <input
-                  type="text"
-                  value={newLinkUrl}
-                  onChange={(e) => setNewLinkUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white flex-1 min-w-[140px]"
-                />
-                <button
-                  type="submit"
-                  disabled={!newLinkLabel.trim() || !newLinkUrl.trim()}
-                  className="h-8 px-3 rounded-lg bg-[#4F39F6] hover:bg-[#432DD7] disabled:opacity-45 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add</span>
-                </button>
-              </form>
-            )}
           </section>
 
           {/* 3. HIGHLIGHTS CARD */}
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+          <section
+            ref={highlightsSectionRef}
+            className="scroll-mt-20 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs"
+          >
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Trophy className="w-[18px] h-[18px] text-slate-500 dark:text-slate-400" />
@@ -1179,11 +940,11 @@ export function ProfileView({
               {isOwnProfile && (
                 <button
                   type="button"
-                  onClick={() => setEditingHighlights((prev) => !prev)}
+                  onClick={() => setEditingHighlights(true)}
                   className="h-8 px-3.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span>{editingHighlights ? 'Done' : 'Edit'}</span>
+                  <span>Edit</span>
                 </button>
               )}
             </div>
@@ -1192,13 +953,13 @@ export function ProfileView({
             <div className="py-4 px-5 grid grid-cols-3 divide-x divide-slate-200/80 dark:divide-slate-800 border-b border-slate-100 dark:border-slate-800">
               <div className="text-center px-2">
                 <div className="text-base font-extrabold font-mono tabular-nums text-slate-900 dark:text-white">
-                  1st
+                  {user.highlightsSummary?.honor ?? '1st'}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Honor</div>
               </div>
               <div className="text-center px-2">
                 <div className="text-base font-extrabold font-mono tabular-nums text-slate-900 dark:text-white">
-                  {user.achievements.length + 11}
+                  {user.highlightsSummary?.projectsCount ?? user.achievements.length + 11}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Projects &amp; Works
@@ -1206,59 +967,11 @@ export function ProfileView({
               </div>
               <div className="text-center px-2">
                 <div className="text-base font-extrabold font-mono tabular-nums text-slate-900 dark:text-white">
-                  Top 0.1%
+                  {user.highlightsSummary?.contributor ?? 'Top 0.1%'}
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Contributor</div>
               </div>
             </div>
-
-            {/* Inline Add Highlight Form */}
-            {isOwnProfile && editingHighlights && (
-              <form
-                onSubmit={handleAddAchievement}
-                className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/60 space-y-2.5"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input
-                    type="text"
-                    value={newAchTitle}
-                    onChange={(e) => setNewAchTitle(e.target.value)}
-                    placeholder="Award or milestone title"
-                    className="sm:col-span-2 h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
-                  />
-                  <input
-                    type="text"
-                    value={newAchYear}
-                    onChange={(e) => setNewAchYear(e.target.value)}
-                    placeholder="Year"
-                    className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
-                  />
-                </div>
-                <input
-                  type="text"
-                  value={newAchOrg}
-                  onChange={(e) => setNewAchOrg(e.target.value)}
-                  placeholder="Organization & focus area"
-                  className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
-                />
-                <textarea
-                  rows={2}
-                  value={newAchSummary}
-                  onChange={(e) => setNewAchSummary(e.target.value)}
-                  placeholder="Short summary..."
-                  className="w-full p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white resize-none"
-                />
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={!newAchTitle.trim()}
-                    className="h-8 px-3.5 rounded-lg bg-[#4F39F6] hover:bg-[#432DD7] disabled:opacity-45 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Add Highlight
-                  </button>
-                </div>
-              </form>
-            )}
 
             {/* Highlights Items */}
             <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -1271,11 +984,10 @@ export function ProfileView({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      {idx % 2 === 0 ? (
-                        <Award className="w-[18px] h-[18px] text-slate-400 shrink-0 mt-0.5" />
-                      ) : (
-                        <Sparkles className="w-[18px] h-[18px] text-slate-400 shrink-0 mt-0.5" />
-                      )}
+                      <HighlightIcon
+                        iconKey={resolveHighlightIconKey(ach, idx)}
+                        className="w-[18px] h-[18px] text-slate-400 shrink-0 mt-0.5"
+                      />
                       <div className="min-w-0">
                         <div className="text-[14px] font-bold text-slate-900 dark:text-white leading-snug">
                           {ach.title}
@@ -1366,6 +1078,7 @@ export function ProfileView({
                     seed={seed}
                     currentUserId={currentUserId}
                     currentUserName={currentUserName}
+                    currentUserAvatar={currentUserAvatar ?? (isOwnProfile ? user.avatar : undefined)}
                     isFollowingAuthor={followedAuthorIds.includes(seed.authorId)}
                     onToggleFollow={onToggleFollowAuthor}
                     onReact={onReactSeed}
@@ -2001,90 +1714,318 @@ export function ProfileView({
         </aside>
       </div>
 
-      {/* QR Profile Card Modal with Max Brightness Toggle */}
-      {qrModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Profile QR card"
-          className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-colors ${
-            qrMaxBrightness ? 'bg-white' : 'bg-slate-950/60 backdrop-blur-xs'
-          }`}
-          onClick={() => {
-            setQrMaxBrightness(false);
-            setQrModalOpen(false);
-          }}
-        >
+      {/* Edit Profile Top-Anchored Modal (Screenshot 1) */}
+      {editing &&
+        createPortal(
           <div
-            className="w-full max-w-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 text-center shadow-xl"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit Profile"
+            className="fixed inset-0 z-50 flex items-start justify-center pt-8 sm:pt-14 p-4 bg-slate-950/55 backdrop-blur-[2px] overflow-y-auto"
+            onClick={() => setEditing(false)}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-900 dark:text-white">
-                Cronium Profile Pass
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setQrMaxBrightness(false);
-                  setQrModalOpen(false);
-                }}
-                aria-label="Close QR modal"
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <form
+              onSubmit={handleSaveProfile}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[460px] bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 rounded-[28px] shadow-2xl overflow-hidden view-enter"
+            >
+              <div className="w-10 h-1 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto mt-2.5" />
 
-            <div className="flex flex-col items-center gap-2">
-              <Avatar name={user.name} src={user.avatar} size="md" shape="circle" />
-              <div>
-                <div className="text-sm font-bold text-slate-900 dark:text-white">{user.name}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">{user.handle}</div>
+              {/* Modal Header */}
+              <div className="px-5 pt-3 pb-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  aria-label="Close Edit Profile"
+                  className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <div className="min-w-0">
+                  <h2 className="text-[18px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+                    Edit Profile
+                  </h2>
+                  <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Updates apply immediately to your card
+                  </p>
+                </div>
+              </div>
+
+              {/* Form Fields */}
+              <div className="p-5 space-y-4">
+                <div>
+                  <label
+                    htmlFor="edit-profile-name"
+                    className="block text-[12.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                  >
+                    Display Name
+                  </label>
+                  <input
+                    id="edit-profile-name"
+                    type="text"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder="Display Name"
+                    className="w-full h-12 px-4 rounded-2xl bg-[#F7F9FC] dark:bg-slate-950 border border-slate-200/85 dark:border-slate-800 text-[14.5px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6B33FA] focus:ring-2 focus:ring-[#6B33FA]/15 transition-all"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="edit-profile-role"
+                    className="block text-[12.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                  >
+                    Role &amp; Focus
+                  </label>
+                  <input
+                    id="edit-profile-role"
+                    type="text"
+                    value={editRole}
+                    onChange={(e) => setEditRole(e.target.value)}
+                    placeholder="Role & Focus"
+                    className="w-full h-12 px-4 rounded-2xl bg-[#F7F9FC] dark:bg-slate-950 border border-slate-200/85 dark:border-slate-800 text-[14.5px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6B33FA] focus:ring-2 focus:ring-[#6B33FA]/15 transition-all"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="edit-profile-bio"
+                    className="block text-[12.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                  >
+                    Bio
+                  </label>
+                  <textarea
+                    id="edit-profile-bio"
+                    rows={3}
+                    value={editBio}
+                    onChange={(e) => setEditBio(e.target.value)}
+                    placeholder="Share what you build and care about..."
+                    className="w-full px-4 py-3 rounded-2xl bg-[#F7F9FC] dark:bg-slate-950 border border-slate-200/85 dark:border-slate-800 text-[14.5px] leading-relaxed text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6B33FA] focus:ring-2 focus:ring-[#6B33FA]/15 resize-none transition-all"
+                  />
+                </div>
+
+                <div>
+                  <span className="block text-[12.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                    Organization &amp; Location
+                  </span>
+                  <div className="space-y-2.5">
+                    <div className="relative flex items-center">
+                      <Landmark className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+                      <input
+                        type="text"
+                        aria-label="Organization"
+                        value={editOrg}
+                        onChange={(e) => setEditOrg(e.target.value)}
+                        placeholder="Organization"
+                        className="w-full h-12 pl-10 pr-4 rounded-2xl bg-[#F7F9FC] dark:bg-slate-950 border border-slate-200/85 dark:border-slate-800 text-[14.5px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6B33FA] focus:ring-2 focus:ring-[#6B33FA]/15 transition-all"
+                      />
+                    </div>
+                    <div className="relative flex items-center">
+                      <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+                      <input
+                        type="text"
+                        aria-label="Location"
+                        value={editLocation}
+                        onChange={(e) => setEditLocation(e.target.value)}
+                        placeholder="Location"
+                        className="w-full h-12 pl-10 pr-4 rounded-2xl bg-[#F7F9FC] dark:bg-slate-950 border border-slate-200/85 dark:border-slate-800 text-[14.5px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6B33FA] focus:ring-2 focus:ring-[#6B33FA]/15 transition-all"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  className="h-10 px-6 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[13.5px] font-bold transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="h-10 px-7 rounded-full bg-[#6B33FA] hover:bg-[#5A24E8] text-white text-[13.5px] font-bold shadow-[0_6px_18px_rgba(107,51,250,0.30)] active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
+
+      {/* QR Profile Card Top-Anchored Modal (Screenshot 2) */}
+      {qrModalOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Profile QR card"
+            className={`fixed inset-0 z-50 flex items-start justify-center pt-8 sm:pt-14 p-4 overflow-y-auto transition-colors ${
+              qrMaxBrightness ? 'bg-white' : 'bg-slate-950/55 backdrop-blur-[2px]'
+            }`}
+            onClick={() => {
+              setQrMaxBrightness(false);
+              setQrModalOpen(false);
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full max-w-[420px] bg-white dark:bg-slate-900 border rounded-[30px] overflow-hidden view-enter transition-all ${
+                qrMaxBrightness
+                  ? 'border-slate-200 shadow-[0_24px_60px_rgba(15,23,42,0.14)] brightness-105'
+                  : 'border-slate-200/85 dark:border-slate-800 shadow-2xl'
+              }`}
+            >
+              <div className="w-10 h-1 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto mt-2.5" />
+
+              {/* Top Bar: Back + Max Brightness */}
+              <div className="px-5 pt-2.5 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQrMaxBrightness(false);
+                    setQrModalOpen(false);
+                  }}
+                  aria-label="Close QR modal"
+                  className="w-9 h-9 rounded-full bg-[#F4F6FA] hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setQrMaxBrightness((prev) => !prev)}
+                  className={`h-8.5 px-3.5 rounded-full border text-[12px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                    qrMaxBrightness
+                      ? 'border-amber-300 bg-amber-50 text-amber-800 shadow-2xs'
+                      : 'border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Sun className="w-3.5 h-3.5" />
+                  <span>{qrMaxBrightness ? 'Max Brightness On' : 'Max Brightness'}</span>
+                </button>
+              </div>
+
+              {/* Centered Profile Identity */}
+              <div className="mt-1 flex flex-col items-center text-center px-5">
+                <div className="relative">
+                  <Avatar
+                    name={user.name}
+                    src={user.avatar}
+                    size="lg"
+                    shape="circle"
+                    className="w-16 h-16 ring-2 ring-white dark:ring-slate-900 shadow-sm"
+                  />
+                  <span
+                    className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${
+                      user.status === 'online' ? 'bg-emerald-500' : 'bg-orange-400'
+                    }`}
+                  />
+                </div>
+
+                <div className="mt-3 flex items-center justify-center gap-1.5">
+                  <h2 className="text-[21px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+                    {user.name}
+                  </h2>
+                  <span
+                    title="Verified Cronium Identity"
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#8D9DB5] text-white shrink-0"
+                  >
+                    <Check className="w-3 h-3" strokeWidth={3} />
+                  </span>
+                </div>
+
+                <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-full">
+                  {user.handle} · {user.role.split('&')[0].trim()}
+                </p>
+              </div>
+
+              {/* Inner Bordered QR Container */}
+              <div className="mx-5 mt-5 rounded-[26px] border border-slate-200/85 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/60 p-4 space-y-4">
+                {/* Connect & Verify | Direct Handshake Segmented Control */}
+                <div className="p-1 rounded-full bg-[#EEF1F7] dark:bg-slate-800 grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setQrMode('connect')}
+                    className={`h-9 rounded-full text-[12.5px] transition-all cursor-pointer ${
+                      qrMode === 'connect'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    Connect &amp; Verify
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQrMode('handshake')}
+                    className={`h-9 rounded-full text-[12.5px] transition-all cursor-pointer ${
+                      qrMode === 'handshake'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    Direct Handshake
+                  </button>
+                </div>
+
+                {/* Elevated White QR Box */}
+                <div className="mx-auto w-full max-w-[272px] rounded-[24px] bg-white p-5 shadow-[0_12px_30px_rgba(15,23,42,0.07)]">
+                  <ProfileQrMatrixSvg seed={`${user.handle}:${qrMode}:${user.id}`} />
+                </div>
+              </div>
+
+              {/* Bottom Action Pills: Share Pass + Copy Link */}
+              <div className="px-5 pt-5 pb-6 grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopy(
+                      'qr_share',
+                      `${window.location.origin}/#pass-${user.handle}-${qrMode}`
+                    )
+                  }
+                  className="h-11 px-4 rounded-full bg-gradient-to-r from-[#7342FA] to-[#5B35F2] hover:brightness-105 text-white text-[13.5px] font-bold shadow-[0_8px_20px_rgba(107,51,250,0.28)] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  {copiedKey === 'qr_share' ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>Pass Shared</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-4 h-4" />
+                      <span>Share Pass</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopy('qr_link', `${window.location.origin}/#profile-${user.handle}`)
+                  }
+                  className="h-11 px-4 rounded-full bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-700 text-slate-900 dark:text-white text-[13.5px] font-bold inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  {copiedKey === 'qr_link' ? (
+                    <>
+                      <Check className="w-4 h-4 text-[#6B33FA]" />
+                      <span>Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                      <span>Copy Link</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
-
-            <div className="mx-auto w-44 h-44 p-3.5 rounded-2xl bg-white border-2 border-slate-200 flex items-center justify-center shadow-xs">
-              <QrCode className="w-36 h-36 text-slate-900" strokeWidth={1.5} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setQrMaxBrightness((prev) => !prev)}
-                className={`h-9 px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                  qrMaxBrightness
-                    ? 'border-amber-400 bg-amber-50 text-amber-800'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Sun className="w-3.5 h-3.5" />
-                <span>{qrMaxBrightness ? 'Normal' : 'Max Brightness'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  handleCopy('qr_link', `${window.location.origin}/#profile-${user.handle}`)
-                }
-                className="h-9 px-3 rounded-xl bg-[#4F39F6] hover:bg-[#432DD7] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {copiedKey === 'qr_link' ? (
-                  <>
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Copied!</span>
-                  </>
-                ) : (
-                  <>
-                    <Link2 className="w-3.5 h-3.5" />
-                    <span>Share Pass</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* Prototype Parity Profile Modals */}
       <CommunitiesModal
@@ -2098,12 +2039,21 @@ export function ProfileView({
           setPlansModalTab('plans');
           setPlansModalOpen(true);
         }}
+        onMessageUser={onMessageUser}
+        onOpenUserProfile={onOpenUserProfile}
       />
 
       <ConnectionsModal
         open={connectionsModalOpen}
         onClose={() => setConnectionsModalOpen(false)}
         profile={user}
+        joinedNests={joinedNests}
+        isOwnProfile={isOwnProfile}
+        onOpenNest={onOpenNest}
+        onOpenUpgrade={() => {
+          setPlansModalTab('plans');
+          setPlansModalOpen(true);
+        }}
         followedAuthorIds={followedAuthorIds}
         onToggleFollow={onToggleFollowAuthor}
         onMessageUser={onMessageUser}
@@ -2193,6 +2143,20 @@ export function ProfileView({
         onSwitchPlan={onSwitchPlan}
         onApplyAddOns={onApplyCustomAddOns}
         onSubscriptionActivated={() => setInsightsSubUnlocked(true)}
+      />
+
+      <EditVerifiedLinksModal
+        open={editingLinks}
+        user={user}
+        onClose={() => setEditingLinks(false)}
+        onSave={onUpdateProfile}
+      />
+
+      <EditHighlightsModal
+        open={editingHighlights}
+        user={user}
+        onClose={() => setEditingHighlights(false)}
+        onSave={onUpdateProfile}
       />
     </div>
   );

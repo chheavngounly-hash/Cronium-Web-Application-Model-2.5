@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, Crown, Lock } from 'lucide-react';
 import type { UserProfile } from '../types/cronium';
 import { Avatar } from './Avatar';
@@ -104,17 +105,17 @@ export function ProfileInsightsModal({
     onOpenPlansModal();
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-insights-modal-title"
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 px-4 pb-6 overflow-y-auto"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[440px] max-h-[90vh] bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200/90 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col view-enter"
+        className="w-full max-w-[460px] max-h-[84vh] bg-white dark:bg-slate-900 rounded-[28px] border border-slate-200/90 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Top Grab Handle + Header */}
         <div className="px-5 pt-3 pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
@@ -374,6 +375,7 @@ export function ProfileInsightsModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -1,20 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bookmark,
-  Check,
   Copy,
   Lightbulb,
   Link2,
-  Maximize2,
   MessageSquare,
   MoreHorizontal,
   PartyPopper,
   Pause,
   Play,
-  Repeat2,
+  Plus,
   Share2,
   Smile,
-  Sparkles,
   ThumbsUp,
   Trash2,
   Video,
@@ -22,13 +20,18 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { CURRENT_USER } from '../data/croniumData';
 import type { ReactionType, SeedPost } from '../types/cronium';
 import { Avatar } from './Avatar';
+import { getParallelCommentCounts, SeedCommentsModal } from './SeedCommentsModal';
+import { ShareToNetworkModal } from './SeedModals';
 
 interface SeedCardProps {
   seed: SeedPost;
   currentUserId: string;
   currentUserName?: string;
+  currentUserAvatar?: string;
+  currentUserRole?: string;
   isFollowingAuthor: boolean;
   highlighted?: boolean;
   defaultCommentsOpen?: boolean;
@@ -44,26 +47,47 @@ interface SeedCardProps {
   onClickAuthorProfile?: (authorId: string) => void;
 }
 
-const REACTION_ITEMS: Array<{
-  id: ReactionType;
+const HOVER_EMOJIS: Array<{
+  emoji: string;
   label: string;
-  icon: typeof ThumbsUp;
-  activeBg: string;
+  reactionType: ReactionType;
 }> = [
-  { id: 'like', label: 'Like', icon: ThumbsUp, activeBg: 'bg-[#4F39F6] text-white' },
-  { id: 'brilliant', label: 'Brilliant', icon: Sparkles, activeBg: 'bg-amber-500 text-white' },
-  { id: 'insightful', label: 'Insightful', icon: Lightbulb, activeBg: 'bg-sky-500 text-white' },
-  { id: 'celebrate', label: 'Celebrate', icon: PartyPopper, activeBg: 'bg-rose-500 text-white' },
+  { emoji: '👍', label: 'Like', reactionType: 'like' },
+  { emoji: '💡', label: 'Insightful', reactionType: 'insightful' },
+  { emoji: '🚀', label: 'Brilliant', reactionType: 'brilliant' },
+  { emoji: '❤️', label: 'Love', reactionType: 'celebrate' },
+  { emoji: '👏', label: 'Applause', reactionType: 'celebrate' },
+  { emoji: '🧠', label: 'Thoughtful', reactionType: 'insightful' },
 ];
+
+const EXTRA_EMOJIS: Array<{
+  emoji: string;
+  label: string;
+  reactionType: ReactionType;
+}> = [
+  { emoji: '🔥', label: 'Fire', reactionType: 'brilliant' },
+  { emoji: '✨', label: 'Spark', reactionType: 'brilliant' },
+  { emoji: '🎯', label: 'Spot on', reactionType: 'insightful' },
+  { emoji: '🙌', label: 'Celebrate', reactionType: 'celebrate' },
+  { emoji: '💯', label: '100%', reactionType: 'like' },
+  { emoji: '🌱', label: 'Growing', reactionType: 'like' },
+];
+
+const DEFAULT_EMOJI_FOR_REACTION: Record<ReactionType, { emoji: string; label: string }> = {
+  like: { emoji: '👍', label: 'Like' },
+  insightful: { emoji: '💡', label: 'Insightful' },
+  brilliant: { emoji: '🚀', label: 'Brilliant' },
+  celebrate: { emoji: '❤️', label: 'Love' },
+};
 
 export function SeedCard({
   seed,
   currentUserId,
   currentUserName,
-  isFollowingAuthor,
+  currentUserAvatar,
+  currentUserRole,
   highlighted = false,
   defaultCommentsOpen = false,
-  onToggleFollow,
   onReact,
   onToggleSave,
   onRepost,
@@ -76,12 +100,14 @@ export function SeedCard({
 }: SeedCardProps) {
   const [expandedText, setExpandedText] = useState(false);
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
-  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [extraEmojisOpen, setExtraEmojisOpen] = useState(false);
+  const [chosenEmojiBadge, setChosenEmojiBadge] = useState<{
+    emoji: string;
+    label: string;
+  } | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(defaultCommentsOpen);
-  const [commentText, setCommentText] = useState('');
-  const [repostComposerOpen, setRepostComposerOpen] = useState(false);
-  const [repostCommentary, setRepostCommentary] = useState('');
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -90,9 +116,17 @@ export function SeedCard({
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [videoMuted, setVideoMuted] = useState(true);
   const [videoProgress, setVideoProgress] = useState(0);
-  const commentInputRef = useRef<HTMLInputElement | null>(null);
+  const reactCloseTimerRef = useRef<number | null>(null);
 
   const isVideoPost = seed.mediaType === 'video';
+
+  useEffect(() => {
+    return () => {
+      if (reactCloseTimerRef.current !== null) {
+        window.clearTimeout(reactCloseTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!videoPlaying) return;
@@ -121,24 +155,45 @@ export function SeedCard({
     seed.reactions.insightful +
     seed.reactions.celebrate;
 
-  const activeReactionMeta = REACTION_ITEMS.find((r) => r.id === seed.userReaction);
-  const ActiveReactionIcon = activeReactionMeta?.icon ?? Smile;
+  const parallelComments = getParallelCommentCounts(seed);
 
-  const handleCommentSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = commentText.trim();
-    if (!trimmed) return;
-    onAddComment(seed.id, trimmed);
-    setCommentText('');
-    setCommentsOpen(true);
+  const activeEmojiDisplay = seed.userReaction
+    ? chosenEmojiBadge ?? DEFAULT_EMOJI_FOR_REACTION[seed.userReaction]
+    : null;
+
+  const handleOpenReactBar = () => {
+    if (reactCloseTimerRef.current !== null) {
+      window.clearTimeout(reactCloseTimerRef.current);
+      reactCloseTimerRef.current = null;
+    }
+    setReactionPickerOpen(true);
   };
 
-  const handleRepostSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onRepost(seed.id, repostCommentary.trim() || undefined);
-    setRepostCommentary('');
-    setRepostComposerOpen(false);
-    setShareMenuOpen(false);
+  const handleScheduleCloseReactBar = () => {
+    if (reactCloseTimerRef.current !== null) {
+      window.clearTimeout(reactCloseTimerRef.current);
+    }
+    reactCloseTimerRef.current = window.setTimeout(() => {
+      setReactionPickerOpen(false);
+      setExtraEmojisOpen(false);
+    }, 180);
+  };
+
+  const handlePickEmoji = (emoji: string, label: string, reactionType: ReactionType) => {
+    const isSameExactEmoji =
+      seed.userReaction === reactionType && activeEmojiDisplay?.emoji === emoji;
+
+    if (isSameExactEmoji) {
+      setChosenEmojiBadge(null);
+      onReact(seed.id, reactionType);
+    } else if (seed.userReaction === reactionType) {
+      setChosenEmojiBadge({ emoji, label });
+    } else {
+      setChosenEmojiBadge({ emoji, label });
+      onReact(seed.id, reactionType);
+    }
+    setReactionPickerOpen(false);
+    setExtraEmojisOpen(false);
   };
 
   const handleCopyLink = () => {
@@ -160,17 +215,10 @@ export function SeedCard({
     window.setTimeout(() => setCopiedText(false), 1800);
   };
 
-  const handleReplyToComment = (authorName: string) => {
-    const prefix = `@${authorName.split(' ')[0]} `;
-    setCommentText((prev) => (prev.startsWith(prefix) ? prev : `${prefix}${prev}`));
-    setCommentsOpen(true);
-    window.setTimeout(() => commentInputRef.current?.focus(), 30);
-  };
-
   return (
     <>
       <article
-        className={`bg-white dark:bg-slate-900 border rounded-2xl overflow-hidden shadow-xs transition-colors ${
+        className={`bg-white dark:bg-slate-900 border rounded-2xl shadow-xs transition-colors ${
           highlighted
             ? 'border-[#4F39F6] ring-2 ring-[#4F39F6]/15'
             : 'border-slate-200 dark:border-slate-800'
@@ -219,7 +267,7 @@ export function SeedCard({
                   <button
                     type="button"
                     onClick={() => onOpenNest(seed.nestId)}
-                    className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#4F39F6] dark:hover:text-[#818CF8] transition-colors cursor-pointer"
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-lg border border-slate-200/90 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/70 text-[11.5px] font-medium text-slate-500 dark:text-slate-300 hover:border-[#6B33FA]/45 hover:text-[#6B33FA] dark:hover:text-[#A5B4FC] transition-colors cursor-pointer"
                   >
                     #{seed.nestName}
                   </button>
@@ -285,38 +333,15 @@ export function SeedCard({
                     <Link2 className="w-3.5 h-3.5 text-slate-400" />
                     <span>Copy Link</span>
                   </button>
-                  {!imgFailed && seed.mediaImage && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLightboxOpen(true);
-                        setMoreMenuOpen(false);
-                      }}
-                      className="w-full px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium flex items-center gap-2 cursor-pointer"
-                    >
-                      <Maximize2 className="w-3.5 h-3.5 text-slate-400" />
-                      <span>View Full Image</span>
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={() => {
-                      setRepostComposerOpen(true);
+                      setShareModalOpen(true);
                       setMoreMenuOpen(false);
                     }}
                     className="w-full px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium cursor-pointer"
                   >
                     Share / Repost
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClickAuthorProfile?.(seed.authorId);
-                      setMoreMenuOpen(false);
-                    }}
-                    className="w-full px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium cursor-pointer"
-                  >
-                    View {seed.authorName}
                   </button>
                   {isSelf && onDeleteSeed && (
                     <>
@@ -507,17 +532,18 @@ export function SeedCard({
           <div className="flex items-center justify-center">
             <button
               type="button"
-              onClick={() => setCommentsOpen((o) => !o)}
+              onClick={() => setCommentsOpen(true)}
               className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-mono tabular-nums cursor-pointer"
             >
-              {seed.comments.length} {seed.comments.length === 1 ? 'comment' : 'comments'}
+              {parallelComments.totalDiscussionCount}{' '}
+              {parallelComments.totalDiscussionCount === 1 ? 'comment' : 'comments'}
             </button>
           </div>
 
           <div className="flex items-center justify-end">
             <button
               type="button"
-              onClick={() => setRepostComposerOpen((o) => !o)}
+              onClick={() => setShareModalOpen(true)}
               className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-mono tabular-nums cursor-pointer"
             >
               {seed.repostsCount} {seed.repostsCount === 1 ? 'repost' : 'reposts'}
@@ -525,55 +551,104 @@ export function SeedCard({
           </div>
         </div>
 
-        {/* Interactive Reaction Picker Tray */}
-        {reactionPickerOpen && (
-          <div className="mx-4 sm:mx-5 mb-2 p-1.5 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-1.5">
-            {REACTION_ITEMS.map((rx) => {
-              const Icon = rx.icon;
-              const active = seed.userReaction === rx.id;
-              return (
-                <button
-                  key={rx.id}
-                  type="button"
-                  onClick={() => {
-                    onReact(seed.id, rx.id);
-                    setReactionPickerOpen(false);
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    active
-                      ? rx.activeBg
-                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-800 hover:border-[#4F39F6]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{rx.label}</span>
-                  <span className="font-mono tabular-nums opacity-85">
-                    {seed.reactions[rx.id]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Bottom 3-Button Action Bar: React · Comment · Share */}
+        {/* Bottom 3-Button Action Bar: React (Hover Emoji Bar) · Comment · Share */}
         <div className="px-3 py-1.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-1">
-          <button
-            type="button"
-            onClick={() => setReactionPickerOpen((o) => !o)}
-            className={`py-2 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
-              seed.userReaction
-                ? 'text-[#5B43F6] dark:text-[#818CF8] bg-indigo-50/70 dark:bg-indigo-950/40'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
+          <div
+            className="relative"
+            onMouseEnter={handleOpenReactBar}
+            onMouseLeave={handleScheduleCloseReactBar}
           >
-            <ActiveReactionIcon className="w-[17px] h-[17px]" />
-            <span>{activeReactionMeta ? activeReactionMeta.label : 'React'}</span>
-          </button>
+            {/* Floating Hover Emoji Bar matching Screenshot 3 */}
+            {reactionPickerOpen && (
+              <div
+                className="absolute bottom-full left-0 pb-2 z-30"
+                onMouseEnter={handleOpenReactBar}
+                onMouseLeave={handleScheduleCloseReactBar}
+              >
+                {extraEmojisOpen && (
+                  <div className="mb-1.5 px-2.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 shadow-[0_10px_28px_rgba(15,23,42,0.16)] flex items-center gap-1 w-max">
+                    {EXTRA_EMOJIS.map((item) => (
+                      <button
+                        key={item.emoji}
+                        type="button"
+                        title={item.label}
+                        aria-label={item.label}
+                        onClick={() =>
+                          handlePickEmoji(item.emoji, item.label, item.reactionType)
+                        }
+                        className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 hover:scale-125 hover:-translate-y-0.5 transition-all flex items-center justify-center text-[18px] cursor-pointer"
+                      >
+                        {item.emoji}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="px-2.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 shadow-[0_12px_32px_rgba(15,23,42,0.16)] flex items-center gap-1 w-max">
+                  {HOVER_EMOJIS.map((item) => {
+                    const isPicked =
+                      seed.userReaction === item.reactionType &&
+                      activeEmojiDisplay?.emoji === item.emoji;
+                    return (
+                      <button
+                        key={item.emoji}
+                        type="button"
+                        title={item.label}
+                        aria-label={item.label}
+                        onClick={() =>
+                          handlePickEmoji(item.emoji, item.label, item.reactionType)
+                        }
+                        className={`w-9 h-9 rounded-full flex items-center justify-center text-[20px] transition-all hover:scale-125 hover:-translate-y-1 cursor-pointer ${
+                          isPicked
+                            ? 'bg-[#F3EFFF] dark:bg-indigo-950/80 ring-2 ring-[#6B33FA]/40'
+                            : 'hover:bg-slate-100/80 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        {item.emoji}
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setExtraEmojisOpen((prev) => !prev)}
+                    aria-label="More reactions"
+                    title="More reactions"
+                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                      extraEmojisOpen
+                        ? 'bg-[#6B33FA] text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.25]" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setReactionPickerOpen((o) => !o)}
+              className={`w-full py-2 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
+                seed.userReaction
+                  ? 'text-[#5B43F6] dark:text-[#818CF8] bg-indigo-50/70 dark:bg-indigo-950/40'
+                  : reactionPickerOpen
+                    ? 'text-slate-900 dark:text-white bg-slate-100/90 dark:bg-slate-800'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              {activeEmojiDisplay ? (
+                <span className="text-[16px] leading-none">{activeEmojiDisplay.emoji}</span>
+              ) : (
+                <Smile className="w-[17px] h-[17px]" />
+              )}
+              <span>{activeEmojiDisplay ? activeEmojiDisplay.label : 'React'}</span>
+            </button>
+          </div>
 
           <button
             type="button"
-            onClick={() => setCommentsOpen((o) => !o)}
+            onClick={() => setCommentsOpen(true)}
             className={`py-2 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
               commentsOpen
                 ? 'text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800'
@@ -586,9 +661,9 @@ export function SeedCard({
 
           <button
             type="button"
-            onClick={() => setShareMenuOpen((o) => !o)}
+            onClick={() => setShareModalOpen(true)}
             className={`py-2 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
-              seed.repostedByUser || shareMenuOpen
+              seed.repostedByUser || shareModalOpen
                 ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
@@ -597,175 +672,33 @@ export function SeedCard({
             <span>{copiedLink ? 'Copied' : seed.repostedByUser ? 'Shared' : 'Share'}</span>
           </button>
         </div>
-
-        {/* Share / Repost Options Tray */}
-        {shareMenuOpen && (
-          <div className="px-4 sm:px-5 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/60 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                onRepost(seed.id);
-                setShareMenuOpen(false);
-              }}
-              className="h-8 px-3 rounded-lg bg-[#4F39F6] hover:bg-[#432DD7] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Repeat2 className="w-3.5 h-3.5" />
-              <span>Repost Now</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setRepostComposerOpen(true);
-                setShareMenuOpen(false);
-              }}
-              className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
-            >
-              Share to Network
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700 dark:text-emerald-400">Link Copied</span>
-                </>
-              ) : (
-                <>
-                  <Link2 className="w-3.5 h-3.5" />
-                  <span>Copy Link</span>
-                </>
-              )}
-            </button>
-          </div>
-        )}
-
-        {/* Inline Repost with Commentary Drawer */}
-        {repostComposerOpen && (
-          <form
-            onSubmit={handleRepostSubmit}
-            className="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5 bg-[#FAFBFD] dark:bg-slate-950/60"
-          >
-            <textarea
-              rows={2}
-              value={repostCommentary}
-              onChange={(e) => setRepostCommentary(e.target.value)}
-              placeholder={`Add a note to share ${seed.authorName}'s post with your network...`}
-              className="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#4F39F6] resize-none"
-            />
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRepostComposerOpen(false)}
-                className="h-8 px-3 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="h-8 px-3.5 rounded-lg bg-[#4F39F6] hover:bg-[#432DD7] text-white text-xs font-semibold cursor-pointer"
-              >
-                {repostCommentary.trim() ? 'Share with Commentary' : 'Repost Now'}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* Expandable Comments Section (with Creator tag, Reply & Delete) */}
-        {commentsOpen && (
-          <div className="px-4 sm:px-5 py-3.5 border-t border-slate-100 dark:border-slate-800/80 space-y-3 bg-[#FAFBFD]/60 dark:bg-slate-950/40">
-            {seed.comments.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                No comments yet. Be the first to share a friendly perspective!
-              </p>
-            ) : (
-              seed.comments.map((comment) => {
-                const isCreator = comment.authorName === seed.authorName;
-                const isOwnComment =
-                  currentUserName && comment.authorName === currentUserName;
-                return (
-                  <div key={comment.id} className="flex items-start gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => onClickAuthorProfile?.(comment.authorName)}
-                      aria-label={`View ${comment.authorName}'s profile`}
-                      className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6] cursor-pointer"
-                    >
-                      <Avatar
-                        name={comment.authorName}
-                        src={comment.authorAvatar}
-                        size="xs"
-                        shape="circle"
-                      />
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-1.5 text-xs flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => onClickAuthorProfile?.(comment.authorName)}
-                          className="font-bold text-slate-900 dark:text-white hover:text-[#4F39F6] dark:hover:text-[#818CF8] transition-colors cursor-pointer"
-                        >
-                          {comment.authorName}
-                        </button>
-                        {isCreator && (
-                          <span className="text-[11px] font-semibold text-[#5B43F6] dark:text-[#818CF8]">
-                            · Creator
-                          </span>
-                        )}
-                        <span className="text-slate-400">·</span>
-                        <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
-                          {comment.timestamp}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5 leading-relaxed">
-                        {comment.content}
-                      </p>
-                      <div className="flex items-center gap-3 mt-1">
-                        <button
-                          type="button"
-                          onClick={() => handleReplyToComment(comment.authorName)}
-                          className="text-[11px] font-semibold text-slate-500 hover:text-[#5B43F6] dark:hover:text-[#818CF8] cursor-pointer"
-                        >
-                          Reply
-                        </button>
-                        {isOwnComment && onDeleteComment && (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteComment(seed.id, comment.id)}
-                            className="text-[11px] font-semibold text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-
-            <form onSubmit={handleCommentSubmit} className="flex items-center gap-2 pt-1">
-              <input
-                ref={commentInputRef}
-                type="text"
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Add a comment..."
-                className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#4F39F6]"
-              />
-              <button
-                type="submit"
-                disabled={!commentText.trim()}
-                className="h-9 px-3.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 disabled:opacity-40 text-xs font-semibold whitespace-nowrap cursor-pointer"
-              >
-                Reply
-              </button>
-            </form>
-          </div>
-        )}
       </article>
+
+      {/* Share to Network Modal matching Screenshot 3 */}
+      <ShareToNetworkModal
+        open={shareModalOpen}
+        seed={seed}
+        currentUserName={currentUserName ?? 'You'}
+        currentUserAvatar={currentUserAvatar || CURRENT_USER.avatar}
+        onClose={() => setShareModalOpen(false)}
+        onRepost={(commentary) => onRepost(seed.id, commentary)}
+        onCopyLink={handleCopyLink}
+        copiedLink={copiedLink}
+      />
+
+      {/* Threaded Comments Modal matching Screenshot 4 */}
+      <SeedCommentsModal
+        open={commentsOpen}
+        seed={seed}
+        currentUserId={currentUserId}
+        currentUserName={currentUserName ?? 'You'}
+        currentUserAvatar={currentUserAvatar || CURRENT_USER.avatar}
+        currentUserRole={currentUserRole}
+        onClose={() => setCommentsOpen(false)}
+        onAddComment={onAddComment}
+        onDeleteComment={onDeleteComment}
+        onClickAuthorProfile={onClickAuthorProfile}
+      />
 
       {/* Delete Post Confirmation Modal (matching Prototype) */}
       {deleteConfirmOpen && onDeleteSeed && (
@@ -811,41 +744,49 @@ export function SeedCard({
         </div>
       )}
 
-      {/* Lightbox Image Inspection Modal */}
-      {lightboxOpen && !imgFailed && seed.mediaImage && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={seed.mediaCaption}
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4 sm:p-8"
-          onClick={() => setLightboxOpen(false)}
-        >
+      {/* Top-Anchored Portaled Full-Image Lightbox (similar to Profile Insights) */}
+      {lightboxOpen &&
+        !imgFailed &&
+        seed.mediaImage &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="max-w-4xl w-full space-y-3"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={seed.mediaCaption || seed.nestName}
+            className="fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-xs flex items-start justify-center pt-6 sm:pt-10 px-4 pb-8 overflow-y-auto"
+            onClick={() => setLightboxOpen(false)}
           >
-            <div className="flex items-center justify-between text-white">
-              <div className="text-xs sm:text-sm font-semibold truncate pr-4">
-                {seed.authorName} · {seed.mediaCaption}
+            <div
+              className="w-full max-w-4xl rounded-[26px] bg-slate-950/95 border border-white/15 shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 text-white">
+                <div className="text-xs sm:text-sm font-semibold truncate pr-4">
+                  {seed.authorName}
+                  {seed.mediaCaption ? ` · ${seed.mediaCaption}` : ''}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(false)}
+                  aria-label="Close image preview"
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer shrink-0 transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setLightboxOpen(false)}
-                aria-label="Close image preview"
-                className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="p-3 sm:p-4 bg-slate-950 flex items-center justify-center">
+                <img
+                  src={seed.mediaImage}
+                  alt={seed.mediaCaption || seed.nestName}
+                  referrerPolicy="no-referrer"
+                  className="w-full max-h-[78vh] object-contain rounded-xl"
+                />
+              </div>
             </div>
-            <img
-              src={seed.mediaImage}
-              alt={seed.mediaCaption}
-              referrerPolicy="no-referrer"
-              className="w-full max-h-[80vh] object-contain rounded-2xl border border-white/15 bg-slate-900"
-            />
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }

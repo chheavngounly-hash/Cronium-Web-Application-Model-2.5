@@ -33,6 +33,14 @@ export interface ProfileAchievement {
   organization: string;
   year: string;
   summary: string;
+  icon?: string;
+  categoryTag?: string;
+}
+
+export interface ProfileHighlightsSummary {
+  honor: string;
+  projectsCount: string;
+  contributor: string;
 }
 
 export interface ProfileVisitor {
@@ -70,6 +78,7 @@ export interface UserProfile {
   hideCommunitiesOnProfile: boolean;
   verifiedLinks: VerifiedLink[];
   achievements: ProfileAchievement[];
+  highlightsSummary?: ProfileHighlightsSummary;
   skills: string[];
   recentVisitors: ProfileVisitor[];
 }

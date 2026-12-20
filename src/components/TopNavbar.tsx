@@ -16,8 +16,19 @@ import type { NavSection, UserProfile } from '../types/cronium';
 import { Avatar } from './Avatar';
 import { CroniumLogo } from './CroniumLogo';
 
+export type TopNavSectionId = Exclude<NavSection, 'home'>;
+
+export const DEFAULT_TOP_NAV_ORDER: TopNavSectionId[] = [
+  'nests',
+  'seeds',
+  'rust',
+  'notifications',
+  'profile',
+];
+
 interface TopNavbarProps {
   activeSection: NavSection;
+  sectionOrder?: TopNavSectionId[];
   onSelectSection: (section: NavSection) => void;
   unreadNotificationsCount: number;
   searchQuery: string;
@@ -31,19 +42,19 @@ interface TopNavbarProps {
   onOpenPeopleSearch: (prefill?: string) => void;
 }
 
-const FEATURE_TABS: Array<{
-  id: Exclude<NavSection, 'profile' | 'home'>;
-  label: string;
-  icon: typeof Layers;
-}> = [
-  { id: 'nests', label: 'Nests', icon: Layers },
-  { id: 'seeds', label: 'Seeds', icon: Sprout },
-  { id: 'rust', label: 'Rust AI', icon: Bot },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-];
+const FEATURE_TAB_META: Record<
+  Exclude<TopNavSectionId, 'profile'>,
+  { label: string; icon: typeof Layers }
+> = {
+  nests: { label: 'Nests', icon: Layers },
+  seeds: { label: 'Seeds', icon: Sprout },
+  rust: { label: 'Rust AI', icon: Bot },
+  notifications: { label: 'Notifications', icon: Bell },
+};
 
 export function TopNavbar({
   activeSection,
+  sectionOrder = DEFAULT_TOP_NAV_ORDER,
   onSelectSection,
   unreadNotificationsCount,
   searchQuery,
@@ -56,7 +67,10 @@ export function TopNavbar({
   onOpenCreateNest,
   onOpenPeopleSearch,
 }: TopNavbarProps) {
-  const isProfileActive = activeSection === 'profile';
+  const orderedTabs =
+    sectionOrder.length === DEFAULT_TOP_NAV_ORDER.length
+      ? sectionOrder
+      : DEFAULT_TOP_NAV_ORDER;
 
   return (
     <header className="sticky top-0 z-40 h-16 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors duration-200">
@@ -118,75 +132,91 @@ export function TopNavbar({
           </div>
         </div>
 
-        {/* Center Zone: Feature Bars Centered Exactly Between Left & Right Edges of Second Layout */}
+        {/* Center Zone: Dynamic Time-Frequency Ordered Feature Tabs */}
         <nav
           aria-label="Primary features"
           className="h-full flex items-stretch justify-center gap-2 sm:gap-4 lg:gap-5 xl:gap-6 overflow-x-auto xl:absolute xl:inset-y-0 xl:left-[calc(50%+34px)] xl:-translate-x-1/2"
         >
-          {FEATURE_TABS.map((item) => {
-            const Icon = item.icon;
-            const active = activeSection === item.id;
-            const showUnread = item.id === 'notifications' && unreadNotificationsCount > 0;
+          {orderedTabs.map((tabId) => {
+            const active = activeSection === tabId;
+
+            if (tabId === 'profile') {
+              return (
+                <button
+                  key={tabId}
+                  type="button"
+                  onClick={() => onSelectSection('profile')}
+                  className={`relative px-2.5 sm:px-3 h-full flex flex-col items-center justify-center transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F39F6] ${
+                    active
+                      ? 'text-[#4F39F6] dark:text-[#7C86FF]'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <span className="relative flex flex-col items-center gap-0.5 pb-1.5">
+                    <div
+                      className={`rounded-full p-[1px] ${
+                        active ? 'ring-2 ring-[#4F39F6] dark:ring-[#7C86FF]' : ''
+                      }`}
+                    >
+                      <Avatar
+                        name={user.name}
+                        src={user.avatar}
+                        size="xs"
+                        shape="circle"
+                        className="w-6 h-6"
+                      />
+                    </div>
+                    <span className="text-[11.5px] font-semibold leading-tight hidden sm:inline">
+                      Me
+                    </span>
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -inset-x-1 bottom-0 h-[2.5px] rounded-full bg-[#4F39F6] dark:bg-[#7C86FF]"
+                      />
+                    )}
+                  </span>
+                </button>
+              );
+            }
+
+            const meta = FEATURE_TAB_META[tabId];
+            const Icon = meta.icon;
+            const showUnread = tabId === 'notifications' && unreadNotificationsCount > 0;
 
             return (
               <button
-                key={item.id}
+                key={tabId}
                 type="button"
-                onClick={() => onSelectSection(item.id)}
-                className={`relative px-2.5 sm:px-3 h-full flex flex-col items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F39F6] ${
+                onClick={() => onSelectSection(tabId)}
+                className={`relative px-2.5 sm:px-3 h-full flex flex-col items-center justify-center transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F39F6] ${
                   active
                     ? 'text-[#4F39F6] dark:text-[#7C86FF]'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <span className="relative inline-flex items-center justify-center">
-                  <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.2 : 1.85} />
-                  {showUnread && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#4F39F6] text-white font-mono tabular-nums text-[10px] font-bold flex items-center justify-center leading-none">
-                      {unreadNotificationsCount}
-                    </span>
+                <span className="relative flex flex-col items-center gap-0.5 pb-1.5">
+                  <span className="relative inline-flex items-center justify-center">
+                    <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.2 : 1.85} />
+                    {showUnread && (
+                      <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#4F39F6] text-white font-mono tabular-nums text-[10px] font-bold flex items-center justify-center leading-none">
+                        {unreadNotificationsCount}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-[11.5px] font-semibold leading-tight hidden sm:inline">
+                    {meta.label}
+                  </span>
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -inset-x-1 bottom-0 h-[2.5px] rounded-full bg-[#4F39F6] dark:bg-[#7C86FF]"
+                    />
                   )}
                 </span>
-                <span className="text-[11.5px] font-semibold leading-tight hidden sm:inline">
-                  {item.label}
-                </span>
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-1 bottom-0 h-[2.5px] rounded-t-full bg-[#4F39F6] dark:bg-[#7C86FF]"
-                  />
-                )}
               </button>
             );
           })}
-
-          {/* Profile / "Me" Tab */}
-          <button
-            type="button"
-            onClick={() => onSelectSection('profile')}
-            className={`relative px-2.5 sm:px-3 h-full flex flex-col items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4F39F6] ${
-              isProfileActive
-                ? 'text-[#4F39F6] dark:text-[#7C86FF]'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <div
-              className={`rounded-full p-[1px] ${
-                isProfileActive ? 'ring-2 ring-[#4F39F6] dark:ring-[#7C86FF]' : ''
-              }`}
-            >
-              <Avatar name={user.name} src={user.avatar} size="xs" shape="circle" className="w-6 h-6" />
-            </div>
-            <span className="text-[11.5px] font-semibold leading-tight hidden sm:inline">
-              Me
-            </span>
-            {isProfileActive && (
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-1 bottom-0 h-[2.5px] rounded-t-full bg-[#4F39F6] dark:bg-[#7C86FF]"
-              />
-            )}
-          </button>
         </nav>
 
         {/* Right Zone: Bright/Dark Toggle + Settings Icon + Vibrant Rounded-Full Primary Pill */}

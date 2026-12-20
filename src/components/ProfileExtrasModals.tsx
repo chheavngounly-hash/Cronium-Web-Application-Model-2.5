@@ -19,6 +19,7 @@ import {
   Layers,
   Lock,
   MessageCircle,
+  MessageSquare,
   Moon,
   RotateCcw,
   Search,
@@ -106,7 +107,7 @@ const CUSTOM_ADDONS: CustomAddOn[] = [
 ];
 
 /* -------------------------------------------------------------------------- */
-/* 1. Communities Modal                                                       */
+/* 1. Communities Modal (Unified & Connected with ConnectionsModal Tabs)      */
 /* -------------------------------------------------------------------------- */
 export function CommunitiesModal({
   open,
@@ -116,6 +117,8 @@ export function CommunitiesModal({
   joinedNests,
   onOpenNest,
   onOpenUpgrade,
+  onMessageUser,
+  onOpenUserProfile,
 }: {
   open: boolean;
   onClose: () => void;
@@ -124,152 +127,22 @@ export function CommunitiesModal({
   joinedNests: Nest[];
   onOpenNest: (nestId: string) => void;
   onOpenUpgrade: () => void;
+  onMessageUser?: (peerId: string) => void;
+  onOpenUserProfile?: (userId: string) => void;
 }) {
-  if (!open) return null;
-
-  const isLockedForPeer = !isOwnProfile && profile.hideCommunitiesOnProfile;
-
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Communities directory"
-      className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 px-4 pb-6 overflow-y-auto"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4.5 h-4.5 text-[#4F39F6] dark:text-[#818CF8]" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              {isOwnProfile ? 'Your Communities' : `${profile.name}’s Communities`}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close communities modal"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-5 overflow-y-auto space-y-3">
-          {isLockedForPeer ? (
-            <div className="p-5 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-[#F5F8FF] dark:bg-indigo-950/30 text-center space-y-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#4F39F6]/10 text-[#4F39F6] dark:text-[#818CF8] flex items-center justify-center mx-auto">
-                <Lock className="w-5 h-5" />
-              </div>
-              <div className="space-y-1">
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Private Community List
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {profile.name} limits full community visibility to verified mutual circles.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenUpgrade();
-                }}
-                className="h-9 px-4 rounded-xl bg-[#4F39F6] hover:bg-[#432DD7] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Unlock Full Network Access · Try it free for one month</span>
-              </button>
-            </div>
-          ) : (
-            <>
-              {joinedNests.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-6">
-                  No communities joined yet.
-                </p>
-              ) : (
-                joinedNests.map((nest) => (
-                  <div
-                    key={nest.id}
-                    className="p-3.5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/60 flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-900 shrink-0 ring-1 ring-slate-200/80 dark:ring-slate-700">
-                        {nest.coverImage ? (
-                          <img
-                            src={nest.coverImage}
-                            alt={nest.name}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <span
-                            className="w-full h-full text-xs font-bold text-white flex items-center justify-center"
-                            style={{ backgroundColor: nest.accentHex }}
-                          >
-                            {nest.name
-                              .split(' ')
-                              .slice(0, 2)
-                              .map((w) => w[0])
-                              .join('')}
-                          </span>
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                          {nest.name}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {nest.category} · {nest.activeMembers} online
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onOpenNest(nest.id);
-                      }}
-                      className="h-8 px-3 rounded-xl bg-[#4F39F6] hover:bg-[#432DD7] text-white text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                    >
-                      <span>Open Nest</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))
-              )}
-
-              {!isOwnProfile && (
-                <div className="p-4 rounded-2xl border border-indigo-200/70 dark:border-indigo-900/50 bg-[#F5F8FF] dark:bg-indigo-950/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      Unlock Full Network Access
-                    </div>
-                    <p className="text-[11.5px] text-slate-600 dark:text-slate-400 mt-0.5">
-                      See mutual chapters, warm intro paths, and hidden community circles.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenUpgrade();
-                    }}
-                    className="h-8 px-3.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    Try it free for one month
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </div>,
-    document.body
+  return (
+    <ConnectionsModal
+      open={open}
+      onClose={onClose}
+      profile={profile}
+      joinedNests={joinedNests}
+      isOwnProfile={isOwnProfile}
+      initialTab="communities"
+      onOpenNest={onOpenNest}
+      onOpenUpgrade={onOpenUpgrade}
+      onMessageUser={onMessageUser ?? (() => {})}
+      onOpenUserProfile={onOpenUserProfile ?? (() => {})}
+    />
   );
 }
 
@@ -280,94 +153,139 @@ export function ConnectionsModal({
   open,
   onClose,
   profile,
-  followedAuthorIds,
-  onToggleFollow,
+  joinedNests = [],
+  isOwnProfile = true,
+  initialTab = 'connections',
+  onOpenNest,
+  onOpenUpgrade,
   onMessageUser,
   onOpenUserProfile,
 }: {
   open: boolean;
   onClose: () => void;
   profile: UserProfile;
-  followedAuthorIds: string[];
-  onToggleFollow: (authorId: string, authorName: string) => void;
+  joinedNests?: Nest[];
+  isOwnProfile?: boolean;
+  initialTab?: 'communities' | 'connections';
+  followedAuthorIds?: string[];
+  onToggleFollow?: (authorId: string, authorName: string) => void;
+  onOpenNest?: (nestId: string) => void;
+  onOpenUpgrade?: () => void;
   onMessageUser: (peerId: string) => void;
   onOpenUserProfile: (userId: string) => void;
 }) {
-  const [query, setQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<'communities' | 'connections'>(initialTab);
+
+  useEffect(() => {
+    if (open) {
+      setActiveTab(initialTab);
+    }
+  }, [open, initialTab]);
 
   const peers = useMemo(() => {
-    const all = Object.values(PEER_PROFILES).filter((p) => p.id !== profile.id);
-    const q = query.trim().toLowerCase();
-    if (!q) return all;
-    return all.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.role.toLowerCase().includes(q) ||
-        p.organization.toLowerCase().includes(q) ||
-        p.location.toLowerCase().includes(q)
-    );
-  }, [profile.id, query]);
+    return Object.values(PEER_PROFILES).filter((p) => p.id !== profile.id);
+  }, [profile.id]);
 
   if (!open) return null;
+
+  const isLockedCommunities = !isOwnProfile && profile.hideCommunitiesOnProfile;
+  const communitiesCount = joinedNests.length || profile.communitiesCount;
 
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Network directory"
+      aria-label="Network connections"
       className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 px-4 pb-6 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[24px] shadow-2xl overflow-hidden flex flex-col max-h-[84vh]"
+        className="w-full max-w-[460px] max-h-[84vh] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-[28px] shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Users className="w-4.5 h-4.5 text-[#4F39F6] dark:text-[#818CF8]" />
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Network Directory
-              </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {profile.connectionsCount.toLocaleString()} verified connections
-              </p>
-            </div>
-          </div>
+        {/* Top Header matching reference screenshot */}
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3 shrink-0 bg-white dark:bg-slate-900">
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close network directory"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            aria-label="Close connections"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-4 h-4" />
+            <ArrowLeft className="w-4.5 h-4.5" />
           </button>
-        </div>
-
-        <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/60">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search people by name, role, city, or organization..."
-              className="w-full h-9 pl-9 pr-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4F39F6]/30"
-            />
+          <div className="min-w-0">
+            <h3 className="text-[15.5px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">
+              {profile.name}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+              {profile.connectionsCount.toLocaleString()} Network Connections
+            </p>
           </div>
         </div>
 
-        <div className="p-4 overflow-y-auto space-y-2.5">
-          {peers.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-8">
-              No matching peers found for “{query}”.
-            </p>
-          ) : (
-            peers.map((peer) => {
+        {/* Communities | Connections Segmented Underline Tabs */}
+        <div className="grid grid-cols-2 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900">
+          <button
+            type="button"
+            onClick={() => setActiveTab('communities')}
+            className={`relative py-3.5 px-3 text-[13.5px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'communities'
+                ? 'text-[#059669] dark:text-emerald-400'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <span>Communities</span>
+            <span className="text-[12.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
+              ({communitiesCount})
+            </span>
+            {activeTab === 'communities' && (
+              <span
+                aria-hidden="true"
+                className="absolute left-5 right-5 bottom-0 h-[2.5px] rounded-full bg-[#059669] dark:bg-emerald-400"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('connections')}
+            className={`relative py-3.5 px-3 text-[13.5px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'connections'
+                ? 'text-[#059669] dark:text-emerald-400'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <span>Connections</span>
+            <span className="text-[12.5px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
+              ({profile.connectionsCount.toLocaleString()})
+            </span>
+            {activeTab === 'connections' && (
+              <span
+                aria-hidden="true"
+                className="absolute left-5 right-5 bottom-0 h-[2.5px] rounded-full bg-[#059669] dark:bg-emerald-400"
+              />
+            )}
+          </button>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="p-3.5 sm:p-4 overflow-y-auto space-y-2.5 bg-[#FAFBFD] dark:bg-slate-950/40">
+          {activeTab === 'connections' ? (
+            peers.map((peer, idx) => {
+              const degree = idx < 4 ? '1st' : '2nd';
+              const isAmberBadge = peer.verifiedColor === 'amber' || idx === 3;
+              const statusLabel =
+                peer.status === 'online'
+                  ? 'Online'
+                  : peer.status === 'away'
+                    ? 'Just Away'
+                    : 'Offline';
+              const isOnline = peer.status === 'online';
+
               return (
                 <div
                   key={peer.id}
-                  className="p-3 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950/50 flex items-center justify-between gap-3"
+                  className="p-3.5 rounded-[20px] border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
                 >
                   <button
                     type="button"
@@ -375,38 +293,149 @@ export function ConnectionsModal({
                       onClose();
                       onOpenUserProfile(peer.id);
                     }}
-                    className="flex items-center gap-3 min-w-0 text-left group cursor-pointer"
+                    className="flex items-center gap-3 min-w-0 flex-1 text-left group cursor-pointer"
                   >
-                    <Avatar name={peer.name} src={peer.avatar} size="md" shape="circle" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-[#7C3AED] truncate">
-                        {peer.name}
+                    <Avatar
+                      name={peer.name}
+                      src={peer.avatar}
+                      size="md"
+                      shape="circle"
+                      className="w-11 h-11 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[14px] font-extrabold text-slate-900 dark:text-white group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] truncate transition-colors">
+                          {peer.name}
+                        </span>
+                        <span
+                          aria-label="Verified member"
+                          className={`w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 text-white ${
+                            isAmberBadge ? 'bg-[#F59E0B]' : 'bg-[#10B981]'
+                          }`}
+                        >
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        </span>
+                        <span className="text-[11.5px] font-medium text-slate-400 dark:text-slate-500 shrink-0">
+                          · {degree}
+                        </span>
                       </div>
-                      <div className="text-[11.5px] text-slate-600 dark:text-slate-300 truncate">
-                        {peer.role}
+
+                      <div
+                        className={`text-[12px] leading-snug mt-0.5 ${
+                          isOnline
+                            ? 'font-semibold text-[#059669] dark:text-emerald-400'
+                            : 'font-medium text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {statusLabel}
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate">
-                        {peer.organization} · {peer.location}
+
+                      <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        {peer.role} @ {peer.organization}
                       </div>
                     </div>
                   </button>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onMessageUser(peer.id);
-                      }}
-                      className="h-8 px-4 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-[0_4px_12px_rgba(124,58,237,0.24)] transition-colors cursor-pointer"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      <span>Message</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onMessageUser(peer.id);
+                    }}
+                    className="h-9 px-3.5 rounded-full bg-[#6B33FA] hover:bg-[#5A24E8] text-white text-[12.5px] font-bold inline-flex items-center gap-1.5 shrink-0 shadow-[0_4px_12px_rgba(107,51,250,0.24)] transition-colors cursor-pointer"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Message</span>
+                  </button>
                 </div>
               );
             })
+          ) : isLockedCommunities ? (
+            <div className="p-5 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-white dark:bg-slate-900 text-center space-y-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#6B33FA]/10 text-[#6B33FA] dark:text-[#818CF8] flex items-center justify-center mx-auto">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Private Community List
+                </h4>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {profile.name} limits full community visibility to verified mutual circles.
+                </p>
+              </div>
+              {onOpenUpgrade && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenUpgrade();
+                  }}
+                  className="h-9 px-4 rounded-full bg-[#6B33FA] hover:bg-[#5A24E8] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Unlock Full Network Access</span>
+                </button>
+              )}
+            </div>
+          ) : joinedNests.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-8">
+              No communities joined yet.
+            </p>
+          ) : (
+            joinedNests.map((nest) => (
+              <div
+                key={nest.id}
+                className="p-3.5 rounded-[20px] border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-full overflow-hidden bg-slate-900 shrink-0 ring-1 ring-slate-200/80 dark:ring-slate-700">
+                    {nest.coverImage ? (
+                      <img
+                        src={nest.coverImage}
+                        alt={nest.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span
+                        className="w-full h-full text-xs font-bold text-white flex items-center justify-center"
+                        style={{ backgroundColor: nest.accentHex }}
+                      >
+                        {nest.name
+                          .split(' ')
+                          .slice(0, 2)
+                          .map((w) => w[0])
+                          .join('')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[14px] font-extrabold text-slate-900 dark:text-white truncate">
+                      {nest.name}
+                    </div>
+                    <div className="text-[12px] font-semibold text-[#059669] dark:text-emerald-400 mt-0.5">
+                      {nest.activeMembers} Online
+                    </div>
+                    <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {nest.category} · {nest.members.length} members
+                    </div>
+                  </div>
+                </div>
+                {onOpenNest && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenNest(nest.id);
+                    }}
+                    className="h-9 px-3.5 rounded-full bg-[#6B33FA] hover:bg-[#5A24E8] text-white text-[12.5px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <span>Open</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ))
           )}
         </div>
       </div>

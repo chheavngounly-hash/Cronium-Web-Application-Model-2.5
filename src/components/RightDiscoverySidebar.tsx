@@ -15,7 +15,7 @@ interface RightDiscoverySidebarProps {
   onToggleJoinNest: (nestId: string) => void;
   onOpenNest: (nestId: string) => void;
   onTuneMatches: () => void;
-  onOpenEvents: () => void;
+  onOpenEvents: (eventId?: string) => void;
   onOpenUserProfile: (profileIdOrName: string) => void;
   onOpenHome: () => void;
   className?: string;
@@ -37,7 +37,7 @@ const UPCOMING_EVENTS: SidebarEventItem[] = [
     id: 'side_evt_1',
     month: 'DEC',
     day: '19',
-    title: 'Distributed Systems & Triton Kernel Workshop',
+    title: 'Making Everyday Apps Faster & Smoother',
     time: '6:30 PM PST',
     baseAttending: 47,
     defaultGoing: true,
@@ -47,7 +47,7 @@ const UPCOMING_EVENTS: SidebarEventItem[] = [
     id: 'side_evt_2',
     month: 'DEC',
     day: '22',
-    title: 'Whole-Body Bipedal Control & Open Actuator Clinic',
+    title: 'Friendly Walking Robots & Maker Workshop',
     time: '11:00 AM CET',
     baseAttending: 32,
     defaultGoing: false,
@@ -65,7 +65,7 @@ export function RightDiscoverySidebar({
   onOpenEvents,
   onOpenUserProfile,
   onOpenHome,
-  className = 'w-full xl:w-[292px] shrink-0 xl:sticky xl:top-20 space-y-3.5 min-w-0',
+  className = 'w-full xl:w-[324px] shrink-0 xl:sticky xl:top-20 space-y-3.5 min-w-0',
 }: RightDiscoverySidebarProps) {
   const [rsvpState, setRsvpState] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
@@ -117,7 +117,7 @@ export function RightDiscoverySidebar({
           </button>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2">
           {matchedNests.map((nest, idx) => {
             const showInitialsCircle = idx === 1;
             const initials = nest.name
@@ -129,11 +129,14 @@ export function RightDiscoverySidebar({
               .toUpperCase();
 
             return (
-              <div key={nest.id} className="flex items-center justify-between gap-2.5">
+              <div
+                key={nest.id}
+                className="-mx-1.5 px-2.5 py-2 rounded-2xl hover:bg-slate-50/90 dark:hover:bg-slate-800/40 flex items-center justify-between gap-2.5 transition-colors"
+              >
                 <button
                   type="button"
                   onClick={() => onOpenNest(nest.id)}
-                  className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
+                  className="flex items-center gap-2.5 min-w-0 flex-1 text-left group cursor-pointer"
                 >
                   <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 ring-1 ring-slate-200/80 dark:ring-slate-700 bg-slate-900">
                     {!showInitialsCircle && nest.coverImage ? (
@@ -150,7 +153,7 @@ export function RightDiscoverySidebar({
                     )}
                   </div>
 
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="text-[13px] font-bold text-slate-900 dark:text-white group-hover:text-[#633BF5] dark:group-hover:text-[#A5B4FC] truncate leading-snug transition-colors">
                       {nest.name}
                     </div>
@@ -165,7 +168,7 @@ export function RightDiscoverySidebar({
                   onClick={() => onToggleJoinNest(nest.id)}
                   className={`h-8 px-4 rounded-full text-[12px] font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     nest.joined
-                      ? 'bg-[#F0ECFF] hover:bg-[#E4DCFF] dark:bg-indigo-950/70 text-[#633BF5] dark:text-[#A5B4FC]'
+                      ? 'bg-[#EFF3F8] hover:bg-[#E2E8F0] dark:bg-slate-800 dark:hover:bg-slate-700 text-[#334155] dark:text-slate-200'
                       : 'bg-gradient-to-r from-[#7348F8] to-[#5B35F2] hover:brightness-105 text-white shadow-[0_4px_12px_rgba(99,59,245,0.26)] active:scale-[0.98]'
                   }`}
                 >
@@ -185,7 +188,7 @@ export function RightDiscoverySidebar({
           </h2>
           <button
             type="button"
-            onClick={onOpenEvents}
+            onClick={() => onOpenEvents()}
             className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-[#633BF5] dark:text-[#A5B4FC] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>See all</span>
@@ -213,7 +216,7 @@ export function RightDiscoverySidebar({
                 {/* Crisp White Bordered Calendar Date Tile */}
                 <button
                   type="button"
-                  onClick={onOpenEvents}
+                  onClick={() => onOpenEvents(evt.id)}
                   aria-label={`Open ${evt.title}`}
                   className="w-11 h-12 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs flex flex-col items-center justify-center shrink-0 hover:border-[#633BF5]/50 transition-colors cursor-pointer"
                 >
@@ -229,7 +232,7 @@ export function RightDiscoverySidebar({
                 <div className="flex-1 min-w-0">
                   <button
                     type="button"
-                    onClick={onOpenEvents}
+                    onClick={() => onOpenEvents(evt.id)}
                     className="block text-left text-[13px] font-bold text-slate-900 dark:text-white hover:text-[#633BF5] dark:hover:text-[#A5B4FC] leading-snug line-clamp-2 transition-colors cursor-pointer"
                   >
                     {evt.title}
@@ -244,13 +247,18 @@ export function RightDiscoverySidebar({
                     <button
                       type="button"
                       onClick={() => toggleRsvp(evt.id)}
-                      className={`h-7 px-3 rounded-full text-[11.5px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                      className={`h-8 px-3.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.97] cursor-pointer ${
                         isGoing
-                          ? 'bg-[#F0ECFF] hover:bg-[#E4DCFF] dark:bg-indigo-950/70 text-[#633BF5] dark:text-[#A5B4FC]'
-                          : 'bg-gradient-to-r from-[#7348F8] to-[#5B35F2] hover:brightness-105 text-white shadow-[0_4px_12px_rgba(99,59,245,0.26)] active:scale-[0.98]'
+                          ? 'bg-[#EFF3F8] hover:bg-[#E2E8F0] dark:bg-slate-800 dark:hover:bg-slate-700 text-[#334155] dark:text-slate-200'
+                          : 'bg-gradient-to-r from-[#7348F8] to-[#5B35F2] hover:brightness-105 text-white shadow-[0_4px_12px_rgba(99,59,245,0.26)]'
                       }`}
                     >
-                      {isGoing && <Check className="w-3 h-3 stroke-[2.75]" />}
+                      {isGoing && (
+                        <Check
+                          className="w-3.5 h-3.5 text-[#334155] dark:text-slate-200 shrink-0"
+                          strokeWidth={2.5}
+                        />
+                      )}
                       <span>{isGoing ? 'Attending' : 'Attend'}</span>
                     </button>
                   </div>
@@ -291,26 +299,27 @@ export function RightDiscoverySidebar({
         </div>
       </section>
 
-      {/* Card 3: Home Interface Launcher Bar (replaces Active Peers) */}
+      {/* White Home Card Trigger with Purple Home Icon */}
       <button
         type="button"
         onClick={onOpenHome}
-        className="group w-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-[#633BF5]/50 hover:bg-[#FAF9FF] dark:hover:bg-indigo-950/35 rounded-[24px] px-4 py-3.5 shadow-[0_6px_24px_rgba(15,23,42,0.04)] dark:shadow-none flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+        className="group w-full px-4 py-3.5 rounded-[24px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-[#6B33FA]/35 shadow-[0_6px_24px_rgba(15,23,42,0.04)] dark:shadow-none flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] cursor-pointer"
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="w-10 h-10 rounded-xl bg-[#F1EEFF] dark:bg-indigo-950/80 text-[#633BF5] dark:text-[#A5B4FC] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-            <Home className="w-[18px] h-[18px]" strokeWidth={2} />
-          </span>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Home
+            className="w-5 h-5 text-[#6B33FA] dark:text-[#A5B4FC] shrink-0 transition-transform group-hover:scale-105"
+            strokeWidth={2.2}
+          />
           <div className="min-w-0">
-            <div className="text-[14px] font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-[#633BF5] dark:group-hover:text-[#A5B4FC] truncate transition-colors">
+            <div className="text-[13.5px] font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate leading-tight">
               Home
             </div>
-            <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
               Personalize matches &amp; starter Nests
             </div>
           </div>
         </div>
-        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#633BF5] dark:group-hover:text-[#A5B4FC] group-hover:translate-x-0.5 transition-all shrink-0" />
+        <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] group-hover:translate-x-0.5 transition-all shrink-0" />
       </button>
     </aside>
   );

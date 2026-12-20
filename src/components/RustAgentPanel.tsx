@@ -1471,10 +1471,10 @@ export function RustAgentPanel({
               connect with like-minded people.
             </p>
 
-            {/* "Try asking..." Lavender Pill Tab + 2x2 Suggestion Grid */}
+            {/* "Try asking..." Interest-Bar Pill + 2x2 Suggestion Grid */}
             <div className="w-full mt-7">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-t-2xl rounded-br-xl bg-[#F3F0FF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC] text-xs font-bold mb-2">
-                <Zap className="w-3.5 h-3.5 fill-current" />
+              <div className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#EFF3F8] dark:bg-slate-800 text-[12.5px] font-medium text-slate-800 dark:text-slate-100 leading-snug mb-2.5">
+                <Zap className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                 <span>Try asking...</span>
               </div>
 
@@ -1489,7 +1489,7 @@ export function RustAgentPanel({
                       className="group w-full px-4 py-3.5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/85 dark:border-slate-800 hover:border-[#6338F6]/50 hover:bg-[#FAF9FF] dark:hover:bg-indigo-950/35 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
                     >
                       <span className="flex items-center gap-3 min-w-0">
-                        <Icon className="w-4.5 h-4.5 text-[#6338F6] dark:text-[#A5B4FC] shrink-0" />
+                        <Icon className="w-[18px] h-[18px] text-slate-500 dark:text-slate-400 shrink-0" />
                         <span className="text-[12.5px] font-medium text-slate-800 dark:text-slate-100 leading-snug">
                           {card.text}
                         </span>
@@ -1626,9 +1626,9 @@ export function RustAgentPanel({
             onClick={() => fileInputRef.current?.click()}
             aria-label="Attach photo, video, or file"
             title="Attach photo, video, or file"
-            className="w-10 h-10 rounded-full bg-[#F3F0FF] hover:bg-[#EAE4FF] dark:bg-indigo-950/80 dark:hover:bg-indigo-900 text-[#6338F6] dark:text-[#A5B4FC] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+            className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
           >
-            <Plus className="w-5 h-5" />
+            <Plus className="w-[18px] h-[18px]" />
           </button>
 
           <input

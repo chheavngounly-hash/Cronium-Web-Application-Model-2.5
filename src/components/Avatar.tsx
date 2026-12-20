@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface AvatarProps {
   name: string;
@@ -49,6 +49,11 @@ export function Avatar({
   className = '',
 }: AvatarProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
   const sizeClass = SIZE_CLASSES[size];
   const radiusClass = shape === 'circle' ? 'rounded-full' : 'rounded-xl';
 

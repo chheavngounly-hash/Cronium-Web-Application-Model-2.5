@@ -1,10 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
   Calendar,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Globe,
@@ -62,8 +61,122 @@ export interface RichCommunityEvent {
 
 const DEFAULT_EVENTS: RichCommunityEvent[] = [
   {
+    id: 'side_evt_1',
+    title: 'Making Everyday Apps Faster & Smoother',
+    nestId: 'oss_systems',
+    communityName: 'High-Throughput OSS Systems',
+    dayShort: 'SAT',
+    dayNum: '19',
+    monthShort: 'DEC',
+    dateLabel: 'Sat, Dec 19 · 6:30 PM PST',
+    mode: 'online',
+    modeBadgeLabel: 'Online',
+    detailModeLabel: 'Live Workshop',
+    coverImage: '/src/assets/images/fresh/cover_henrik.jpg',
+    baseAttending: 47,
+    tags: ['#FastApps', '#FriendlyWorkshop'],
+    hostId: 'u_sooyeon',
+    hostName: PEER_PROFILES.u_sooyeon?.name ?? 'Sooyeon Park',
+    hostAvatar: PEER_PROFILES.u_sooyeon?.avatar ?? '',
+    overviewShort:
+      'Join friendly builders for a practical evening learning simple ways to make everyday apps load faster, feel smoother, and stay reliable even when lots of people visit at once.',
+    overviewExtra:
+      'We will walk through real before-and-after examples in plain English, share easy speed-up habits anyone can try, and leave plenty of time for open Q&A on your own projects.',
+    prerequisites: [
+      'No advanced setup needed—just curiosity about making everyday apps feel snappier',
+      'Optional: bring a slow screen or small project you would like friendly tips on',
+    ],
+    sessions: [
+      {
+        time: '6:30 PM',
+        title: 'Why Apps Feel Slow (And Easy Ways to Spot It)',
+        speakerId: 'u_sooyeon',
+        speakerName: PEER_PROFILES.u_sooyeon?.name ?? 'Sooyeon Park',
+        speakerAvatar: PEER_PROFILES.u_sooyeon?.avatar,
+        speakerRoleBadge: 'Host',
+      },
+      {
+        time: '7:15 PM',
+        title: 'Keeping Your App Calm & Smooth During Busy Hours',
+        speakerId: 'u_henrik',
+        speakerName: PEER_PROFILES.u_henrik?.name ?? 'Henrik Solberg',
+        speakerAvatar: PEER_PROFILES.u_henrik?.avatar,
+        speakerRoleBadge: 'Community Lead',
+      },
+      {
+        time: '8:00 PM',
+        title: 'Friendly Speed Check-In & Open Q&A',
+        guidedBy: 'Guided by High-Throughput OSS Systems hosts',
+      },
+    ],
+    venueTitle: 'Cronium Live Room #1',
+    venueUrl: 'cronium.live/faster-smoother-apps',
+    attendeeAvatars: [
+      { name: PEER_PROFILES.u_sooyeon?.name ?? 'Sooyeon Park', avatar: PEER_PROFILES.u_sooyeon?.avatar },
+      { name: PEER_PROFILES.u_henrik?.name ?? 'Henrik Solberg', avatar: PEER_PROFILES.u_henrik?.avatar },
+      { name: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner', avatar: PEER_PROFILES.u_tobias?.avatar },
+    ],
+  },
+  {
+    id: 'side_evt_2',
+    title: 'Friendly Walking Robots & Maker Workshop',
+    nestId: 'comm_robotics',
+    communityName: 'Autonomous Systems & Field Robotics',
+    dayShort: 'TUE',
+    dayNum: '22',
+    monthShort: 'DEC',
+    dateLabel: 'Tue, Dec 22 · 11:00 AM CET',
+    mode: 'hybrid',
+    modeBadgeLabel: 'Hybrid',
+    detailModeLabel: 'Maker Workshop',
+    coverImage: '/src/assets/images/fresh/cover_marisol.jpg',
+    baseAttending: 32,
+    tags: ['#Robotics', '#WeekendMakers'],
+    hostId: 'u_marisol',
+    hostName: PEER_PROFILES.u_marisol?.name ?? 'Marisol Delgado',
+    hostAvatar: PEER_PROFILES.u_marisol?.avatar ?? '',
+    overviewShort:
+      'See how small walking robots keep their balance, move gently around people, and come together from simple, affordable parts anyone can learn to build with.',
+    overviewExtra:
+      'Bring your sketches, weekend prototypes, or just your curiosity—our hosts will demo live walking models, share starter parts lists, and answer beginner questions together.',
+    prerequisites: [
+      'Open to curious beginners and weekend makers—no prior robotics experience needed',
+      'Optional: share a quick photo or clip of something you are building in the Nest',
+    ],
+    sessions: [
+      {
+        time: '11:00 AM',
+        title: 'Inside a Walking Robot: Motors & Safety Made Simple',
+        speakerId: 'u_marisol',
+        speakerName: PEER_PROFILES.u_marisol?.name ?? 'Marisol Delgado',
+        speakerAvatar: PEER_PROFILES.u_marisol?.avatar,
+        speakerRoleBadge: 'Host',
+      },
+      {
+        time: '11:45 AM',
+        title: 'Helping Small Robots Walk Steadily on Bumpy Ground',
+        speakerId: 'u_kwame',
+        speakerName: PEER_PROFILES.u_kwame?.name ?? 'Kwame Boateng',
+        speakerAvatar: PEER_PROFILES.u_kwame?.avatar,
+        speakerRoleBadge: 'Maker Lead',
+      },
+      {
+        time: '12:30 PM',
+        title: 'Workbench Show-and-Tell & Spare Parts Swap',
+        guidedBy: 'Guided by Autonomous Systems & Field Robotics mentors',
+      },
+    ],
+    venueTitle: 'Zurich Maker Studio & Cronium Live Room',
+    venueUrl: 'cronium.live/friendly-walking-robots',
+    attendeeAvatars: [
+      { name: PEER_PROFILES.u_marisol?.name ?? 'Marisol Delgado', avatar: PEER_PROFILES.u_marisol?.avatar },
+      { name: PEER_PROFILES.u_kwame?.name ?? 'Kwame Boateng', avatar: PEER_PROFILES.u_kwame?.avatar },
+      { name: PEER_PROFILES.u_rohan?.name ?? 'Rohan Deshmukh', avatar: PEER_PROFILES.u_rohan?.avatar },
+    ],
+  },
+  {
     id: 'evt_1',
-    title: 'Bay Area Hands-On AI Workshop',
+    title: 'Bay Area Everyday AI Workshop',
     nestId: 'comm_ml',
     communityName: 'Machine Learning Enthusiasts',
     dayShort: 'THU',
@@ -76,22 +189,22 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     coverImage:
       '/src/assets/images/fresh/cover_henrik.jpg',
     baseAttending: 120,
-    tags: ['#AI Workshop', '#Hands-On'],
+    tags: ['#EverydayAI', '#Hands-On'],
     hostId: 'u_henrik',
     hostName: PEER_PROFILES.u_henrik?.name ?? 'Henrik Solberg',
     hostAvatar: PEER_PROFILES.u_henrik?.avatar ?? '',
     overviewShort:
-      'Join fellow AI builders for a practical evening workshop covering simple ways to speed up model training, avoid common bottlenecks, and test your code live together.',
+      'Join fellow community members for a welcoming evening exploring practical ways to use AI helpers for everyday projects, organize notes faster, and try simple tools together.',
     overviewExtra:
-      'We will walk step by step through starter notebooks, benchmark small setups side by side, and wrap up with an open Q&A where you can troubleshoot your own experiments with mentors.',
+      'We will walk step by step through beginner-friendly examples, compare favorite everyday apps side by side, and wrap up with an open Q&A where mentors help with your ideas.',
     prerequisites: [
-      'Basic familiarity with Python notebooks or running local scripts',
-      'Optional: bring one small model or dataset you want to speed up live',
+      'No coding required—just bring your curiosity and a laptop or tablet if you like',
+      'Optional: bring one everyday task or project you want to make easier',
     ],
     sessions: [
       {
         time: '6:30 PM',
-        title: 'Making Large AI Models Train Faster',
+        title: 'Everyday AI Habits That Actually Save Time',
         speakerId: 'u_henrik',
         speakerName: PEER_PROFILES.u_henrik?.name ?? 'Henrik Solberg',
         speakerAvatar: PEER_PROFILES.u_henrik?.avatar,
@@ -99,7 +212,7 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       },
       {
         time: '7:15 PM',
-        title: 'Hands-On Coding: Speeding Up Your First Model',
+        title: 'Guided Practice: Building Your First Helpful Shortcut',
         speakerId: 'u_marisol',
         speakerName: PEER_PROFILES.u_marisol?.name ?? 'Marisol Delgado',
         speakerAvatar: PEER_PROFILES.u_marisol?.avatar,
@@ -107,12 +220,12 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       },
       {
         time: '8:00 PM',
-        title: 'Live Practice Lab & Open Q&A',
+        title: 'Live Practice Table & Open Q&A',
         guidedBy: 'Guided by Machine Learning Enthusiasts mentors',
       },
     ],
     venueTitle: 'Cronium Live Room & Google Meet',
-    venueUrl: 'cronium.live/fsdp2-triton-sprint',
+    venueUrl: 'cronium.live/everyday-ai-workshop',
     attendeeAvatars: [
       { name: PEER_PROFILES.u_henrik?.name ?? 'Henrik Solberg', avatar: PEER_PROFILES.u_henrik?.avatar },
       { name: PEER_PROFILES.u_marisol?.name ?? 'Marisol Delgado', avatar: PEER_PROFILES.u_marisol?.avatar },
@@ -121,7 +234,7 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
   },
   {
     id: 'evt_2',
-    title: 'AI Assistants Live Demo Day',
+    title: 'Everyday AI Helpers Live Demo Day',
     nestId: 'comm_startups',
     communityName: 'AI Builders & Startup Hub',
     dayShort: 'FRI',
@@ -134,17 +247,17 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     coverImage:
       '/src/assets/images/fresh/cover_sooyeon.jpg',
     baseAttending: 86,
-    tags: ['#Demo Day', '#AI Tools'],
+    tags: ['#DemoDay', '#AITools'],
     hostId: 'u_sooyeon',
     hostName: PEER_PROFILES.u_sooyeon?.name ?? 'Sooyeon Park',
     hostAvatar: PEER_PROFILES.u_sooyeon?.avatar ?? '',
     overviewShort:
-      'Watch builders demo real everyday AI assistants in 5-minute lightning slots—no slide decks, just live walkthroughs, honest feedback, and friendly networking.',
+      'Watch community members show off helpful everyday AI tools in relaxed 5-minute live demos—no slide decks, just real walkthroughs, kind feedback, and friendly networking.',
     overviewExtra:
-      'Whether you are shipping your very first weekend prototype or polishing a workflow for real customers, grab a front-row seat online or join us in person for coffee and demos.',
+      'Whether you are sharing your very first weekend idea or polishing a tool for real people, grab a front-row seat online or drop by in person for coffee and demos.',
     prerequisites: [
-      'Open to all builders, designers, and curious newcomers',
-      'Demo presenters: prepare a 5-minute live screen walkthrough',
+      'Open to all creators, beginners, and curious newcomers',
+      'Demo presenters: prepare a relaxed 5-minute live screen walkthrough',
     ],
     sessions: [
       {
@@ -157,7 +270,7 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       },
       {
         time: '5:30 PM',
-        title: 'Lightning Live Demos: 6 Community Builds',
+        title: 'Quick Live Demos: 6 Community Projects',
         speakerId: 'u_rohan',
         speakerName: PEER_PROFILES.u_rohan?.name ?? 'Rohan Deshmukh',
         speakerAvatar: PEER_PROFILES.u_rohan?.avatar,
@@ -165,12 +278,12 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       },
       {
         time: '6:30 PM',
-        title: 'Feedback Tables & Co-Founder Mingling',
+        title: 'Feedback Tables & Friendly Mingling',
         guidedBy: 'Guided by AI Builders & Startup Hub hosts',
       },
     ],
-    venueTitle: 'Cronium Live Room & SF Builders Loft',
-    venueUrl: 'cronium.live/ai-assistants-demo-day',
+    venueTitle: 'Cronium Live Room & SF Community Loft',
+    venueUrl: 'cronium.live/everyday-ai-demo-day',
     attendeeAvatars: [
       { name: PEER_PROFILES.u_sooyeon?.name ?? 'Sooyeon Park', avatar: PEER_PROFILES.u_sooyeon?.avatar },
       { name: PEER_PROFILES.u_marta?.name ?? 'Marta Zielinska', avatar: PEER_PROFILES.u_marta?.avatar },
@@ -179,7 +292,7 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
   },
   {
     id: 'evt_3',
-    title: 'Saturday Builders Coffee & Coworking Morning',
+    title: 'Saturday Coffee & Casual Coworking Morning',
     nestId: 'oss_systems',
     communityName: 'High-Throughput OSS Systems',
     dayShort: 'SAT',
@@ -192,17 +305,17 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     coverImage:
       '/src/assets/images/fresh/cover_claire.jpg',
     baseAttending: 38,
-    tags: ['#Coffee Chat', '#Open Source'],
+    tags: ['#CoffeeChat', '#Community'],
     hostId: 'u_claire',
     hostName: PEER_PROFILES.u_claire?.name ?? 'Claire Beaumont',
     hostAvatar: PEER_PROFILES.u_claire?.avatar ?? '',
     overviewShort:
       'Bring your laptop, notebook, or weekend side project for two calm hours of focused coworking, friendly check-ins, and great local pour-over coffee.',
     overviewExtra:
-      'No agenda pressure—start with a quick 1-minute hello around the table, dive into quiet focus blocks, and celebrate small wins together before lunch.',
+      'No pressure or strict agenda—start with a quick 1-minute hello around the table, enjoy quiet focus time together, and celebrate small wins before lunch.',
     prerequisites: [
       'Bring whatever you want to work on, read, or sketch',
-      'First-timers warmly encouraged—look for the Cronium table sign',
+      'First-timers warmly welcomed—look for the Cronium table sign',
     ],
     sessions: [
       {
@@ -215,8 +328,8 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       },
       {
         time: '10:00 AM',
-        title: 'Deep Focus Coworking Sprint',
-        guidedBy: 'Guided by High-Throughput OSS Systems regulars',
+        title: 'Quiet Focus & Coffee Hour',
+        guidedBy: 'Guided by community regulars',
       },
       {
         time: '11:15 AM',
@@ -228,7 +341,7 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       },
     ],
     venueTitle: 'Houndstooth Coffee Patio · Austin, TX',
-    venueUrl: 'cronium.live/austin-builders-coffee',
+    venueUrl: 'cronium.live/austin-coffee-morning',
     attendeeAvatars: [
       { name: PEER_PROFILES.u_claire?.name ?? 'Claire Beaumont', avatar: PEER_PROFILES.u_claire?.avatar },
       { name: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner', avatar: PEER_PROFILES.u_tobias?.avatar },
@@ -237,7 +350,7 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
   },
   {
     id: 'evt_4',
-    title: 'Weekend Robotics & Open Hardware Show-and-Tell',
+    title: 'Weekend Makers & Gadget Show-and-Tell',
     nestId: 'comm_robotics',
     communityName: 'Beyond Earth Explorers',
     dayShort: 'SUN',
@@ -250,22 +363,22 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
     coverImage:
       '/src/assets/images/fresh/cover_rohan.jpg',
     baseAttending: 64,
-    tags: ['#Robotics', '#Makers'],
+    tags: ['#Makers', '#ShowAndTell'],
     hostId: 'u_tobias',
     hostName: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner',
     hostAvatar: PEER_PROFILES.u_tobias?.avatar ?? '',
     overviewShort:
-      'Point your webcam at whatever is on your workbench—from tiny sensor kits and cardboard prototypes to 3D-printed arms—and swap friendly tips with fellow makers.',
+      'Point your webcam at whatever is on your table—from tiny plant sensors and cardboard mockups to 3D-printed gadgets—and swap friendly tips with fellow makers.',
     overviewExtra:
-      'Great for beginners and experienced hardware tinkerers alike. Everyone leaves with fresh inspiration and helpful parts lists shared right in the Nest.',
+      'Great for curious beginners and weekend tinkerers alike. Everyone leaves with fresh ideas and beginner-friendly supply lists shared right in the Nest.',
     prerequisites: [
-      'No finished build needed—half-working prototypes are our favorite',
+      'No finished project needed—half-built experiments are our favorite',
       'Optional: share a quick photo of your desk setup in the Nest beforehand',
     ],
     sessions: [
       {
         time: '11:00 AM',
-        title: 'Workbench Tour & Starter Kit Walkthrough',
+        title: 'Desk Tour & Beginner Kit Walkthrough',
         speakerId: 'u_tobias',
         speakerName: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner',
         speakerAvatar: PEER_PROFILES.u_tobias?.avatar,
@@ -273,7 +386,7 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       },
       {
         time: '11:40 AM',
-        title: 'Community Prototype Spotlights',
+        title: 'Community Project Spotlights',
         speakerId: 'u_marta',
         speakerName: PEER_PROFILES.u_marta?.name ?? 'Marta Zielinska',
         speakerAvatar: PEER_PROFILES.u_marta?.avatar,
@@ -286,7 +399,7 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
       },
     ],
     venueTitle: 'Cronium Live Room #2',
-    venueUrl: 'cronium.live/open-hardware-sunday',
+    venueUrl: 'cronium.live/weekend-makers-sunday',
     attendeeAvatars: [
       { name: PEER_PROFILES.u_tobias?.name ?? 'Tobias Lindner', avatar: PEER_PROFILES.u_tobias?.avatar },
       { name: PEER_PROFILES.u_marta?.name ?? 'Marta Zielinska', avatar: PEER_PROFILES.u_marta?.avatar },
@@ -298,6 +411,8 @@ const DEFAULT_EVENTS: RichCommunityEvent[] = [
 interface EventsPanelProps {
   nests: Nest[];
   user: UserProfile;
+  initialSelectedEventId?: string | null;
+  eventSelectionNonce?: number;
   onCloseEventsView: () => void;
   onSelectNest: (nestId: string) => void;
   onOpenUserProfile: (profileId: string) => void;
@@ -306,23 +421,33 @@ interface EventsPanelProps {
 export function EventsPanel({
   nests,
   user,
+  initialSelectedEventId = null,
+  eventSelectionNonce = 0,
   onCloseEventsView,
   onSelectNest,
   onOpenUserProfile,
 }: EventsPanelProps) {
   const [events, setEvents] = useState<RichCommunityEvent[]>(DEFAULT_EVENTS);
-  const [rsvpIds, setRsvpIds] = useState<string[]>(['evt_1', 'evt_2']);
+  const [rsvpIds, setRsvpIds] = useState<string[]>(['side_evt_1', 'evt_1', 'evt_2']);
   const [activeTab, setActiveTab] = useState<'all' | 'joined'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterBarOpen, setFilterBarOpen] = useState(false);
   const [modeFilter, setModeFilter] = useState<'all' | 'online' | 'hybrid' | 'in-person'>('all');
 
   // Event Detail view state (Screenshots 2 & 3)
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(initialSelectedEventId);
   const [overviewExpanded, setOverviewExpanded] = useState(false);
   const [prereqsOpen, setPrereqsOpen] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [calendarAdded, setCalendarAdded] = useState(false);
+
+  useEffect(() => {
+    setSelectedEventId(initialSelectedEventId ?? null);
+    setOverviewExpanded(false);
+    setPrereqsOpen(false);
+    setCopiedNotice(false);
+    setCalendarAdded(false);
+  }, [initialSelectedEventId, eventSelectionNonce]);
 
   // Live room stage state when user taps "Join Live Room ↗"
   const [activeLiveEventId, setActiveLiveEventId] = useState<string | null>(null);
@@ -673,7 +798,9 @@ export function EventsPanel({
               className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
             >
               <span className="inline-flex items-center gap-2.5 text-[13px] font-bold text-slate-900 dark:text-white">
-                <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                <span className="w-5 h-5 rounded-full border-[1.75px] border-slate-400 dark:border-slate-500 inline-flex items-center justify-center shrink-0">
+                  <Check className="w-3 h-3 text-emerald-500 dark:text-emerald-400" strokeWidth={2.75} />
+                </span>
                 <span>Prerequisites ({selectedEvent.prerequisites.length})</span>
               </span>
               {prereqsOpen ? (
@@ -809,13 +936,18 @@ export function EventsPanel({
           <button
             type="button"
             onClick={() => toggleRsvp(selectedEvent.id)}
-            className={`h-11 px-5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+            className={`h-11 px-5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
               isAttending
-                ? 'bg-[#F1F5F9] dark:bg-slate-800 text-slate-900 dark:text-white hover:bg-slate-200/80 dark:hover:bg-slate-700'
+                ? 'bg-[#EFF3F8] hover:bg-[#E2E8F0] dark:bg-slate-800 dark:hover:bg-slate-700 text-[#334155] dark:text-slate-200'
                 : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 hover:border-[#6338F6]'
             }`}
           >
-            {isAttending && <Check className="w-3.5 h-3.5" />}
+            {isAttending && (
+              <Check
+                className="w-3.5 h-3.5 text-[#334155] dark:text-slate-200"
+                strokeWidth={2.5}
+              />
+            )}
             <span>{isAttending ? 'Attending' : 'Attend'}</span>
           </button>
 
@@ -1158,13 +1290,18 @@ export function EventsPanel({
                         e.stopPropagation();
                         toggleRsvp(evt.id);
                       }}
-                      className={`h-9 px-4 rounded-full text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
+                      className={`h-9 px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
                         isAttending
-                          ? 'bg-[#F1F5F9] dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-slate-700'
+                          ? 'bg-[#EFF3F8] hover:bg-[#E2E8F0] dark:bg-slate-800 dark:hover:bg-slate-700 text-[#334155] dark:text-slate-200'
                           : 'bg-gradient-to-r from-[#6D3DF7] to-[#5B3CF5] text-white shadow-xs hover:brightness-105'
                       }`}
                     >
-                      {isAttending && <Check className="w-3.5 h-3.5" />}
+                      {isAttending && (
+                        <Check
+                          className="w-3.5 h-3.5 text-[#334155] dark:text-slate-200"
+                          strokeWidth={2.5}
+                        />
+                      )}
                       <span>{isAttending ? 'Attending' : 'Attend'}</span>
                     </button>
                   </div>

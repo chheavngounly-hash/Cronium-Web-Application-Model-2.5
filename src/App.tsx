@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CURRENT_USER,
   INITIAL_CHANNEL_MESSAGES,
@@ -39,7 +39,11 @@ import { RightDiscoverySidebar } from './components/RightDiscoverySidebar';
 import { RustAgentPanel } from './components/RustAgentPanel';
 import { SeedsView } from './components/SeedsView';
 import { Sidebar } from './components/Sidebar';
-import { TopNavbar } from './components/TopNavbar';
+import {
+  DEFAULT_TOP_NAV_ORDER,
+  TopNavbar,
+  type TopNavSectionId,
+} from './components/TopNavbar';
 
 function formatNowTime(): string {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -112,16 +116,16 @@ function generateContextualUniqueFallback(params: {
 
   if (/^(hi|hey|hello|yo|hiya|good morning|good afternoon|good evening|morning|sup)\b/.test(lower) && lower.split(/\s+/).length <= 6) {
     candidates.push(
-      `Hey ${userFirstName}! Just wrapped up a quick sprint on ${primarySkill}—how's your day unfolding so far?`,
-      `Morning/afternoon ${userFirstName}! Good timing, I just stepped back from my desk${city ? ` here in ${city}` : ''}. What's on your radar today?`,
-      `Hi ${userFirstName}, good to see you online! Anything fun or tricky you're diving into right now?`,
+      `Hey ${userFirstName}! Just wrapped up a quick session on ${primarySkill}—how's your day unfolding so far?`,
+      `Morning/afternoon ${userFirstName}! Good timing, I just stepped back from my desk${city ? ` here in ${city}` : ''}. What's on your mind today?`,
+      `Hi ${userFirstName}, good to see you online! Anything fun or interesting you're working on right now?`,
       `Hey there ${userFirstName}—I'm around for a bit between sessions. What sparked the check-in?`
     );
   } else if (/\b(how are you|how's it going|how have you been|what's up|whats up)\b/.test(lower)) {
     candidates.push(
-      `Doing well, ${userFirstName}! Been neck-deep in ${primarySkill} notes all morning, so a break to chat is welcome—how about you?`,
+      `Doing well, ${userFirstName}! Been looking through ${primarySkill} notes all morning, so a break to chat is welcome—how about you?`,
       `Pretty energized today${city ? `—weather in ${city} actually cooperated` : ''}! How's everything moving on your side?`,
-      `Can't complain at all! Just cleared a stubborn bug earlier, which always improves the mood. How's your week treating you?`
+      `Can't complain at all! Just wrapped up a tricky task earlier, which always improves the mood. How's your week treating you?`
     );
   } else if (/\b(coffee|lunch|dinner|drink|meet|meetup|walk|hangout|catch up|catch-up|schedule|free|weekend|friday|saturday|sunday|tomorrow)\b/.test(lower)) {
     candidates.push(
@@ -132,10 +136,10 @@ function generateContextualUniqueFallback(params: {
     );
   } else if (/\b(code|bug|error|deploy|api|model|rust|python|react|typescript|database|gpu|latency|benchmark|architecture|system|prompt|agent|ai|ml|design|figma|ui|ux)\b/.test(lower)) {
     candidates.push(
-      `On ${topic}, we saw a noticeable jump once we isolated the bottleneck first instead of tuning everything at once. Are you hitting this in prod or a prototype?`,
-      `Interesting angle on ${topic}—in my ${responderRole} work, pairing a tiny reproducible test case with strict timeouts usually exposes what's going on within ten minutes.`,
-      `I actually wrestled with ${topic} last month! Happy to compare benchmarks or walk through the exact setup that finally stabilized it for us.`,
-      `Regarding ${topic}, keeping the interface minimal before adding extra layers saved us a ton of rework. Which part is giving you the most friction right now?`
+      `On ${topic}, things got a lot easier once we focused on one small slowdown at a time instead of tweaking everything at once. Is this for something live or an early test?`,
+      `Interesting angle on ${topic}—in my ${responderRole} work, testing one tiny real-life example first usually shows what is going on within ten minutes.`,
+      `I actually worked through ${topic} last month! Happy to compare notes or walk through the simple setup that finally made it smooth for us.`,
+      `Regarding ${topic}, keeping the first version super simple before adding extra features saved us a ton of rework. Which part feels the most frustrating right now?`
     );
   } else if (/\b(music|movie|film|book|read|podcast|travel|trip|food|cook|recipe|restaurant|run|gym|hike|photo|camera|art|game)\b/.test(lower)) {
     candidates.push(
@@ -291,22 +295,116 @@ function generateFastRustFallbackReply(
   const discoverable = nests.filter((n) => !n.joined).slice(0, 3);
 
   if (lower.includes('event') || lower.includes('workshop') || lower.includes('rsvp')) {
-    return `Hi ${first}! You can browse and RSVP to live workshops from the Upcoming Events card on the right side of Nests or click Events in the left panel. Highlights coming up include the Distributed Systems & Triton Kernel Workshop (Dec 19) and Whole-Body Bipedal Control & Open Actuator Clinic (Dec 22).`;
+    return `Hi ${first}! You can browse and RSVP to live sessions from the Upcoming Events card on the right side of Nests or click Events in the left panel. Highlights coming up include Making Everyday Apps Faster & Smoother (Dec 19) and Friendly Walking Robots & Maker Workshop (Dec 22).`;
   }
   if (lower.includes('trend') || lower.includes('community') || lower.includes('new nest')) {
     const names = discoverable.map((n) => `• ${n.name} (${n.matchPercent}% match — ${n.tags.slice(0, 2).join(', ')})`).join('\n');
-    return `Here's what's active across Cronium right now, ${first}:\n\n${names || '• Neural Vision & Generative AI\n• High-Throughput OSS Systems\n• Zero-Trust Cyber Defense'}\n\nYou can jump straight into any of them from Nests or refine your preferences anytime.`;
+    return `Here's what's active across Cronium right now, ${first}:\n\n${names || '• Neural Vision & Generative AI\n• High-Throughput OSS Systems\n• Zero-Trust Cyber Defense'}\n\nYou can jump straight into any of them from Nests or update your interests anytime.`;
   }
   if (lower.includes('nest') || lower.includes('goal') || lower.includes('interest') || lower.includes('fit')) {
     const joinedNames = joined.slice(0, 3).map((n) => n.name).join(', ') || 'Neural Vision & Generative AI';
     const nextRec = discoverable[0]?.name ?? 'AI Builders & Startup Hub';
-    return `Based on your active communities (${joinedNames}), ${first}, your strongest next matches are:\n\n1. ${nextRec} — high overlap with builders sharing weekly demos\n2. Space & Robotics Builders — active workshops & open hardware clinics\n3. Global Trailblazers — relaxed peer mentorship and local coffee chats`;
+    return `Based on your active communities (${joinedNames}), ${first}, your strongest next matches are:\n\n1. ${nextRec} — friendly makers sharing weekly show-and-tells\n2. Space & Robotics Builders — hands-on maker sessions & show-and-tells\n3. Global Trailblazers — relaxed peer mentorship and local coffee chats`;
   }
   return `Got it, ${first}! I'm tuned to your ${joined.length} joined Nests and recent Seeds activity. Want me to match a new community around "${text.slice(0, 60)}", draft a warm icebreaker for your active channel, or summarize what's new today?`;
 }
 
+const SECTION_USAGE_STORAGE_KEY = 'cronium_section_time_usage_v1';
+
+function createEmptySectionUsage(): Record<TopNavSectionId, number> {
+  return {
+    nests: 0,
+    seeds: 0,
+    rust: 0,
+    notifications: 0,
+    profile: 0,
+  };
+}
+
+function loadSectionUsage(): Record<TopNavSectionId, number> {
+  const empty = createEmptySectionUsage();
+  if (typeof window === 'undefined') return empty;
+  try {
+    const raw = window.localStorage.getItem(SECTION_USAGE_STORAGE_KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw) as Partial<Record<TopNavSectionId, unknown>>;
+    return {
+      nests: typeof parsed.nests === 'number' && parsed.nests >= 0 ? parsed.nests : 0,
+      seeds: typeof parsed.seeds === 'number' && parsed.seeds >= 0 ? parsed.seeds : 0,
+      rust: typeof parsed.rust === 'number' && parsed.rust >= 0 ? parsed.rust : 0,
+      notifications:
+        typeof parsed.notifications === 'number' && parsed.notifications >= 0
+          ? parsed.notifications
+          : 0,
+      profile: typeof parsed.profile === 'number' && parsed.profile >= 0 ? parsed.profile : 0,
+    };
+  } catch {
+    return empty;
+  }
+}
+
 export default function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('nests');
+  const [sectionUsageMs, setSectionUsageMs] = useState<Record<TopNavSectionId, number>>(() =>
+    loadSectionUsage()
+  );
+  const sectionEnteredAtRef = useRef<number>(Date.now());
+  const activeTopSectionRef = useRef<TopNavSectionId | null>('nests');
+
+  const flushActiveSectionTime = useCallback(() => {
+    const now = Date.now();
+    const current = activeTopSectionRef.current;
+    const elapsed = Math.max(0, now - sectionEnteredAtRef.current);
+    sectionEnteredAtRef.current = now;
+    if (!current || elapsed <= 0) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    setSectionUsageMs((prev) => ({
+      ...prev,
+      [current]: (prev[current] ?? 0) + elapsed,
+    }));
+  }, []);
+
+  useEffect(() => {
+    flushActiveSectionTime();
+    activeTopSectionRef.current = activeSection === 'home' ? null : activeSection;
+    sectionEnteredAtRef.current = Date.now();
+  }, [activeSection, flushActiveSectionTime]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      flushActiveSectionTime();
+    }, 1000);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        flushActiveSectionTime();
+      } else {
+        sectionEnteredAtRef.current = Date.now();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [flushActiveSectionTime]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(SECTION_USAGE_STORAGE_KEY, JSON.stringify(sectionUsageMs));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [sectionUsageMs]);
+
+  const orderedTopSections = useMemo<TopNavSectionId[]>(() => {
+    return [...DEFAULT_TOP_NAV_ORDER].sort((a, b) => {
+      const diff = (sectionUsageMs[b] ?? 0) - (sectionUsageMs[a] ?? 0);
+      if (diff !== 0) return diff;
+      return DEFAULT_TOP_NAV_ORDER.indexOf(a) - DEFAULT_TOP_NAV_ORDER.indexOf(b);
+    });
+  }, [sectionUsageMs]);
+
   const [homePrompts, setHomePrompts] = useState<HomeOnboardingPrompts>({
     rightNow: '',
     topics: '',
@@ -352,6 +450,8 @@ export default function App() {
   const replyRequestSeqRef = useRef<Record<string, number>>({});
   const lastChannelResponderRef = useRef<Record<string, string>>({});
   const [eventsViewOpen, setEventsViewOpen] = useState(false);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [eventSelectionNonce, setEventSelectionNonce] = useState(0);
   const [messagedPeerIds, setMessagedPeerIds] = useState<string[]>(['u_henrik']);
   const [seeds, setSeeds] = useState<SeedPost[]>(INITIAL_SEEDS);
   const [highlightedSeedId, setHighlightedSeedId] = useState<string | null>(null);
@@ -482,12 +582,19 @@ export default function App() {
 
   const handleSelectSection = useCallback(
     (section: NavSection) => {
+      flushActiveSectionTime();
+      if (section !== 'home') {
+        setSectionUsageMs((prev) => ({
+          ...prev,
+          [section]: (prev[section] ?? 0) + 1000,
+        }));
+      }
       if (section === 'profile') {
         setViewedProfileId(user.id);
       }
       setActiveSection(section);
     },
-    [user.id]
+    [flushActiveSectionTime, user.id]
   );
 
   const handleUpdateProfile = useCallback((patch: Partial<UserProfile>) => {
@@ -569,6 +676,11 @@ export default function App() {
   const handleResetWorkspace = useCallback(() => {
     setUser(CURRENT_USER);
     setDarkMode(false);
+    setSectionUsageMs(createEmptySectionUsage());
+    sectionEnteredAtRef.current = Date.now();
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(SECTION_USAGE_STORAGE_KEY);
+    }
     setNotifications((prev) => [
       {
         id: `notif_reset_${Date.now()}`,
@@ -670,15 +782,27 @@ export default function App() {
     setActiveSection('nests');
   }, []);
 
-  const handleToggleEventsFromSidebar = useCallback(() => {
-    setActiveDmId(null);
-    if (activeSection === 'nests') {
-      setEventsViewOpen((prev) => !prev);
-    } else {
-      setEventsViewOpen(true);
-      setActiveSection('nests');
-    }
-  }, [activeSection]);
+  const handleToggleEventsFromSidebar = useCallback(
+    (eventId?: string) => {
+      setActiveDmId(null);
+      if (typeof eventId === 'string' && eventId) {
+        setSelectedEventId(eventId);
+        setEventSelectionNonce((n) => n + 1);
+        setEventsViewOpen(true);
+        setActiveSection('nests');
+        return;
+      }
+      setSelectedEventId(null);
+      setEventSelectionNonce((n) => n + 1);
+      if (activeSection === 'nests') {
+        setEventsViewOpen((prev) => !prev);
+      } else {
+        setEventsViewOpen(true);
+        setActiveSection('nests');
+      }
+    },
+    [activeSection]
+  );
 
   const handleSelectChannel = useCallback(
     (channelId: string) => {
@@ -921,10 +1045,14 @@ export default function App() {
   }, []);
 
   const handleCreateSubNest = useCallback(
-    (parentNest: Nest, subName: string, memberIds: string[]) => {
-      const subId = `subnest_${Date.now()}`;
-      const chGeneral = `ch_sub_gen_${Date.now()}`;
-      const chLocal = `ch_sub_loc_${Date.now()}`;
+    (
+      parentNest: Nest,
+      subName: string,
+      memberIds: string[],
+      options?: { description?: string; channelIds?: string[] }
+    ) => {
+      const now = Date.now();
+      const subId = `subnest_${now}`;
       const pickedMembers = parentNest.members.filter((m) => memberIds.includes(m.id));
       const allMembers = pickedMembers.some((m) => m.id === user.id)
         ? pickedMembers
@@ -946,11 +1074,43 @@ export default function App() {
             ...pickedMembers,
           ];
 
+      const pickedParentChannels =
+        options?.channelIds && options.channelIds.length > 0
+          ? parentNest.channels.filter((ch) => options.channelIds?.includes(ch.id))
+          : [];
+
+      const clonedChannels =
+        pickedParentChannels.length > 0
+          ? pickedParentChannels.map((ch, idx) => ({
+              id: `ch_sub_${now}_${idx}`,
+              name: ch.name,
+              topic: ch.topic,
+              unreadCount: 0,
+            }))
+          : [
+              {
+                id: `ch_sub_gen_${now}`,
+                name: 'general',
+                topic: `Focused discussions for ${subName}`,
+                unreadCount: 0,
+              },
+              {
+                id: `ch_sub_loc_${now}`,
+                name: 'local-conversation',
+                topic: `Local hangouts and check-ins for ${subName}`,
+                unreadCount: 0,
+              },
+            ];
+
+      const firstChannelId = clonedChannels[0].id;
+
       const subNest: Nest = {
         id: subId,
         name: subName,
         category: `${parentNest.category} · Sub-Nest`,
-        description: `Focused sub-circle spun off from ${parentNest.name} for deeper discussions and local meetups.`,
+        description:
+          options?.description?.trim() ||
+          `Focused sub-circle spun off from ${parentNest.name} for deeper discussions and local meetups.`,
         coverImage: parentNest.coverImage,
         accentHex: parentNest.accentHex,
         activeMembers: Math.max(1, allMembers.filter((m) => m.active).length),
@@ -958,42 +1118,36 @@ export default function App() {
         matchPercent: 98,
         tags: [...parentNest.tags.slice(0, 2), 'Sub-Nest'],
         joined: true,
-        channels: [
-          {
-            id: chGeneral,
-            name: 'general',
-            topic: `Focused discussions for ${subName}`,
-            unreadCount: 0,
-          },
-          {
-            id: chLocal,
-            name: 'local-conversation',
-            topic: `Local hangouts and check-ins for ${subName}`,
-            unreadCount: 0,
-          },
-        ],
+        channels: clonedChannels,
         members: allMembers,
       };
+
+      const initialMessagesPatch: Record<string, ChannelMessage[]> = {};
+      clonedChannels.forEach((ch, idx) => {
+        initialMessagesPatch[ch.id] =
+          idx === 0
+            ? [
+                {
+                  id: `msg_sub_${now}`,
+                  channelId: ch.id,
+                  authorId: user.id,
+                  authorName: user.name,
+                  authorRole: user.role,
+                  authorAvatar: user.avatar,
+                  content: `Started sub-nest "${subName}" from ${parentNest.name} with ${allMembers.length} members!`,
+                  timestamp: formatNowTime(),
+                },
+              ]
+            : [];
+      });
 
       setNests((prev) => [subNest, ...prev]);
       setMessagesByChannel((prev) => ({
         ...prev,
-        [chGeneral]: [
-          {
-            id: `msg_sub_${Date.now()}`,
-            channelId: chGeneral,
-            authorId: user.id,
-            authorName: user.name,
-            authorRole: user.role,
-            authorAvatar: user.avatar,
-            content: `Started sub-nest "${subName}" from ${parentNest.name} with ${allMembers.length} members!`,
-            timestamp: formatNowTime(),
-          },
-        ],
-        [chLocal]: [],
+        ...initialMessagesPatch,
       }));
       setActiveNestId(subId);
-      setActiveChannelId(chGeneral);
+      setActiveChannelId(firstChannelId);
       setActiveDmId(null);
       setEventsViewOpen(false);
     },
@@ -1121,24 +1275,43 @@ export default function App() {
         [channelId]: (prev[channelId] ?? []).map((msg) => {
           if (msg.id !== messageId) return msg;
           const existing = msg.reactions ?? [];
-          const found = existing.find((r) => r.emoji === emoji);
-          if (found) {
-            const nextCount = found.reacted ? found.count - 1 : found.count + 1;
+          const clickedExisting = existing.find((r) => r.emoji === emoji);
+
+          // Clicking the same emoji the user already reacted with removes it
+          if (clickedExisting?.reacted) {
             return {
               ...msg,
-              reactions:
-                nextCount <= 0
-                  ? existing.filter((r) => r.emoji !== emoji)
-                  : existing.map((r) =>
-                      r.emoji === emoji
-                        ? { ...r, count: nextCount, reacted: !r.reacted }
-                        : r
-                    ),
+              reactions: existing
+                .map((r) =>
+                  r.emoji === emoji
+                    ? { ...r, count: Math.max(0, r.count - 1), reacted: false }
+                    : r
+                )
+                .filter((r) => r.count > 0),
             };
           }
+
+          // Otherwise, remove any previous user reaction and replace with the newly clicked emoji
+          const withoutPrevUserReaction = existing
+            .map((r) =>
+              r.reacted
+                ? { ...r, count: Math.max(0, r.count - 1), reacted: false }
+                : r
+            )
+            .filter((r) => r.count > 0);
+
+          const hasTarget = withoutPrevUserReaction.some((r) => r.emoji === emoji);
+          const nextReactions = hasTarget
+            ? withoutPrevUserReaction.map((r) =>
+                r.emoji === emoji
+                  ? { ...r, count: r.count + 1, reacted: true }
+                  : r
+              )
+            : [...withoutPrevUserReaction, { emoji, count: 1, reacted: true }];
+
           return {
             ...msg,
-            reactions: [...existing, { emoji, count: 1, reacted: true }],
+            reactions: nextReactions,
           };
         }),
       }));
@@ -1758,10 +1931,15 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5F8FF] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div
+      className={`min-h-screen flex flex-col ${
+        activeSection === 'home' ? 'bg-white' : 'bg-[#F5F8FF]'
+      } dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200`}
+    >
       {/* LinkedIn-Style Top Feature Navigation Bar */}
       <TopNavbar
         activeSection={activeSection}
+        sectionOrder={orderedTopSections}
         onSelectSection={handleSelectSection}
         unreadNotificationsCount={unreadNotificationsCount}
         searchQuery={searchQuery}
@@ -1778,7 +1956,7 @@ export default function App() {
       {/* Unified Aligned Body Shell: Left sidebar vertically aligned with Cronium logo */}
       <div
         className={`flex-1 w-full ${
-          activeSection === 'nests' ? 'max-w-[1324px]' : 'max-w-[1260px]'
+          activeSection === 'nests' ? 'max-w-[1356px]' : 'max-w-[1260px]'
         } mx-auto px-4 sm:px-6 py-5 flex items-start gap-6`}
       >
         {activeSection === 'profile' || activeSection === 'home' ? (
@@ -1885,12 +2063,17 @@ export default function App() {
                 dmTypingByThread={dmTypingByThread}
                 channelTypingById={channelTypingById}
                 eventsViewOpen={eventsViewOpen}
+                initialEventId={selectedEventId}
+                eventSelectionNonce={eventSelectionNonce}
                 followedAuthorIds={followedAuthorIds}
                 user={user}
                 onSelectNest={(nestId) => handleOpenNest(nestId)}
                 onSelectChannel={handleSelectChannel}
                 onSelectDm={setActiveDmId}
-                onCloseEventsView={() => setEventsViewOpen(false)}
+                onCloseEventsView={() => {
+                  setEventsViewOpen(false);
+                  setSelectedEventId(null);
+                }}
                 onSendDm={handleSendDm}
                 onStartDmWithPeer={handleStartDmWithPeer}
                 onToggleJoinNest={handleToggleJoinNest}
@@ -1956,6 +2139,7 @@ export default function App() {
               isOwnProfile={viewedProfile.id === user.id}
               currentUserId={user.id}
               currentUserName={user.name}
+              currentUserAvatar={user.avatar}
               darkMode={darkMode}
               onSetDarkMode={setDarkMode}
               nests={nests}

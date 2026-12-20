@@ -266,7 +266,7 @@ export function MutualFriendsCard({
                 type="button"
                 onClick={() => setExpanded((prev) => !prev)}
                 aria-expanded={expanded}
-                className="w-full pt-2 pb-0.5 text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:text-[#432DD7] dark:hover:text-indigo-300 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                className="w-full pt-2 pb-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
               >
                 <span>{expanded ? 'Show less' : 'View more'}</span>
                 {expanded ? (

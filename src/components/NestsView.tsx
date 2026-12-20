@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   Bot,
   Check,
@@ -29,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { getNestIcebreakers } from '../data/channelConversations';
+import { PEER_PROFILES } from '../data/croniumData';
 import type {
   ChannelMessage,
   DirectMessageThread,
@@ -36,10 +36,11 @@ import type {
   NestMember,
   UserProfile,
 } from '../types/cronium';
+import { AiPeoplePromptPanel } from './AiPeoplePromptPanel';
 import { Avatar } from './Avatar';
+import { CreateSubNestModal } from './CreateSubNestModal';
 import { EventsPanel } from './EventsPanel';
 import { NestProfileModal } from './NestProfileModal';
-import { ScallopedVerifyBadge } from './ScallopedVerifyBadge';
 
 interface NestsViewProps {
   nests: Nest[];
@@ -57,6 +58,8 @@ interface NestsViewProps {
     { authorId: string; authorName: string; authorRole: string; authorAvatar?: string } | null
   >;
   eventsViewOpen: boolean;
+  initialEventId?: string | null;
+  eventSelectionNonce?: number;
   followedAuthorIds: string[];
   user: UserProfile;
   onSelectNest: (nestId: string) => void;
@@ -80,7 +83,12 @@ interface NestsViewProps {
     patch: Partial<Pick<Nest, 'name' | 'description' | 'coverImage'>>
   ) => void;
   onInviteMemberToNest: (nestId: string, peerId: string) => void;
-  onCreateSubNest: (parentNest: Nest, subName: string, memberIds: string[]) => void;
+  onCreateSubNest: (
+    parentNest: Nest,
+    subName: string,
+    memberIds: string[],
+    options?: { description?: string; channelIds?: string[] }
+  ) => void;
   onOpenRustMatcher: () => void;
   onAskRustAboutNest: (nest: Nest, channelName: string) => void;
   onOpenUserProfile: (profileId: string) => void;
@@ -92,10 +100,14 @@ const CHANNEL_USAGE_STORAGE_KEY = 'cronium_channel_usage_v1';
 function VerifiedCircle({ color }: { color?: 'emerald' | 'amber' }) {
   if (!color) return null;
   return (
-    <ScallopedVerifyBadge
-      variant={color === 'amber' ? 'gold' : 'purple'}
-      size="sm"
-    />
+    <span
+      title={color === 'amber' ? 'Pro Verified' : 'Verified Member'}
+      className={`inline-flex items-center justify-center w-[18px] h-[18px] rounded-full text-white shrink-0 ${
+        color === 'amber' ? 'bg-amber-500' : 'bg-emerald-500'
+      }`}
+    >
+      <Check className="w-3 h-3" strokeWidth={3} />
+    </span>
   );
 }
 
@@ -109,6 +121,8 @@ export function NestsView({
   dmTypingByThread,
   channelTypingById,
   eventsViewOpen,
+  initialEventId,
+  eventSelectionNonce,
   followedAuthorIds,
   user,
   onSelectNest,
@@ -145,8 +159,6 @@ export function NestsView({
   const [nestProfileOpen, setNestProfileOpen] = useState(false);
   const [nestProfileFocus, setNestProfileFocus] = useState<'top' | 'invite'>('top');
   const [subNestModalOpen, setSubNestModalOpen] = useState(false);
-  const [subNestName, setSubNestName] = useState('');
-  const [subNestMemberIds, setSubNestMemberIds] = useState<string[]>([]);
 
   // Chat composer & reaction picker state
   const [draft, setDraft] = useState('');
@@ -169,9 +181,12 @@ export function NestsView({
   const [callVideoOff, setCallVideoOff] = useState(false);
   const dmScrollRef = useRef<HTMLDivElement | null>(null);
 
-  // Members filter state
+  // Members filter & AI prompt bar state
   const [memberSearch, setMemberSearch] = useState('');
-  const [memberFilter, setMemberFilter] = useState<'all' | 'online' | 'verified'>('all');
+  const [memberPromptOpen, setMemberPromptOpen] = useState(false);
+  const [memberFilter, setMemberFilter] = useState<
+    'all' | 'online' | 'verified' | 'open_to_follow'
+  >('all');
   const [expandedMemberSkills, setExpandedMemberSkills] = useState<Record<string, boolean>>({});
 
   const activeNest = nests.find((n) => n.id === activeNestId) ?? nests[0];
@@ -254,6 +269,12 @@ export function NestsView({
     return activeNest.members.filter((m) => {
       if (memberFilter === 'online' && !m.active) return false;
       if (memberFilter === 'verified' && !m.verified) return false;
+      if (
+        memberFilter === 'open_to_follow' &&
+        (m.id === user.id || followedAuthorIds.includes(m.id))
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         m.name.toLowerCase().includes(q) ||
@@ -263,7 +284,7 @@ export function NestsView({
         m.skills.some((s) => s.toLowerCase().includes(q))
       );
     });
-  }, [activeNest.members, memberFilter, memberSearch]);
+  }, [activeNest.members, memberFilter, memberSearch, followedAuthorIds, user.id]);
 
   const onlineMembersCount = activeNest.members.filter((m) => m.active).length;
 
@@ -274,17 +295,8 @@ export function NestsView({
   };
 
   const openSubNestModal = () => {
-    setSubNestName(`${activeNest.name.split(' ')[0]} Builders Circle`);
-    setSubNestMemberIds(activeNest.members.slice(0, 3).map((m) => m.id));
     setNestMenuOpen(false);
     setSubNestModalOpen(true);
-  };
-
-  const handleCreateSubNestSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!subNestName.trim()) return;
-    onCreateSubNest(activeNest, subNestName.trim(), subNestMemberIds);
-    setSubNestModalOpen(false);
   };
 
   const handleSendMessage = (e: React.FormEvent) => {
@@ -316,6 +328,25 @@ export function NestsView({
     });
   };
 
+  const handleMessagePeerById = (peerId: string) => {
+    const profile = PEER_PROFILES[peerId];
+    if (profile) {
+      onCloseEventsView();
+      onStartDmWithPeer({
+        id: profile.id,
+        name: profile.name,
+        role: profile.role,
+        avatar: profile.avatar,
+        active: profile.status === 'online',
+      });
+      return;
+    }
+    const foundMember = activeNest.members.find((m) => m.id === peerId);
+    if (foundMember) {
+      handleMessageMember(foundMember);
+    }
+  };
+
   return (
     <>
       <section className="view-enter flex-1 min-w-0 w-full max-w-[580px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs flex flex-col h-[calc(100vh-6.75rem)] min-h-[660px] max-h-[820px]">
@@ -323,6 +354,8 @@ export function NestsView({
           <EventsPanel
             nests={nests}
             user={user}
+            initialSelectedEventId={initialEventId}
+            eventSelectionNonce={eventSelectionNonce}
             onCloseEventsView={onCloseEventsView}
             onSelectNest={(nestId) => {
               onCloseEventsView();
@@ -549,10 +582,8 @@ export function NestsView({
                 const toggleDmReaction = (emoji: string) => {
                   setDmReactionsByMsg((prev) => {
                     const existing = prev[msg.id] ?? [];
-                    const found = existing.find((r) => r.emoji === emoji);
-                    const next = found
-                      ? existing.filter((r) => r.emoji !== emoji)
-                      : [...existing, { emoji, count: 1 }];
+                    const isSameEmoji = existing.some((r) => r.emoji === emoji);
+                    const next = isSameEmoji ? [] : [{ emoji, count: 1 }];
                     return { ...prev, [msg.id]: next };
                   });
                 };
@@ -957,7 +988,7 @@ export function NestsView({
                           {isSelected && (
                             <span
                               aria-hidden="true"
-                              className="absolute left-2.5 right-2.5 bottom-0 h-[2px] rounded-full bg-slate-900 dark:bg-[#818CF8]"
+                              className="absolute left-2.5 right-2.5 bottom-0 h-[2px] rounded-full bg-slate-400 dark:bg-slate-500"
                             />
                           )}
                         </div>
@@ -1200,33 +1231,47 @@ export function NestsView({
                 </div>
               </>
             ) : (
-              /* NEST MEMBERS DIRECTORY */
+              /* NEST MEMBERS DIRECTORY (Screenshot 3 + Inline Image 2 AI Prompt Bar) */
               <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4 bg-white dark:bg-slate-900">
+                {memberPromptOpen ? (
+                  <AiPeoplePromptPanel
+                    initialQuery={memberSearch}
+                    currentUser={user}
+                    followedAuthorIds={followedAuthorIds}
+                    onToggleFollow={onToggleFollowAuthor}
+                    onMessagePeer={handleMessagePeerById}
+                    onOpenUserProfile={onOpenUserProfile}
+                    onBack={() => setMemberPromptOpen(false)}
+                  />
+                ) : (
+                  <>
                 <div className="relative flex items-center">
-                  <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
+                  <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-4 pointer-events-none" />
                   <input
                     type="text"
                     value={memberSearch}
+                    onClick={() => setMemberPromptOpen(true)}
                     onChange={(e) => setMemberSearch(e.target.value)}
                     placeholder="Search by name, role, company, or skill..."
-                    className="w-full h-11 pl-10 pr-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6]"
+                    className="w-full h-11 pl-10 pr-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_2px_8px_rgba(15,23,42,0.03)] text-xs sm:text-[13.5px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6B33FA]/15 focus:border-[#6B33FA] cursor-text"
                   />
                   <button
                     type="button"
-                    onClick={onOpenRustMatcher}
-                    title="Match peers with Rust AI"
-                    aria-label="Match peers with Rust AI"
-                    className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950/80 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-[#5B43F6] dark:text-[#818CF8] flex items-center justify-center absolute right-1.5 transition-colors cursor-pointer"
+                    onClick={() => setMemberPromptOpen(true)}
+                    title="Open AI people prompt"
+                    aria-label="Open AI people prompt"
+                    className="w-8 h-8 rounded-xl bg-[#F2EEFF] dark:bg-indigo-950/80 hover:bg-[#E7E0FF] dark:hover:bg-indigo-900 text-[#6B33FA] dark:text-[#A5B4FC] flex items-center justify-center absolute right-1.5 transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" />
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1.5">
                   {[
                     { id: 'all' as const, label: `All (${activeNest.members.length})` },
                     { id: 'online' as const, label: `Online (${onlineMembersCount})` },
                     { id: 'verified' as const, label: 'Verified' },
+                    { id: 'open_to_follow' as const, label: 'Open to Follow' },
                   ].map((pill) => {
                     const active = memberFilter === pill.id;
                     return (
@@ -1234,17 +1279,17 @@ export function NestsView({
                         key={pill.id}
                         type="button"
                         onClick={() => setMemberFilter(pill.id)}
-                        className={`relative px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                        className={`relative px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#F1F4FA] dark:bg-slate-800 text-slate-900 dark:text-white'
-                            : 'bg-[#F8FAFC] dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            ? 'bg-[#EEF1F7] dark:bg-slate-800 text-slate-900 dark:text-white'
+                            : 'bg-[#F4F6FA] dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-[#ECEFF5] hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
                         {pill.label}
                         {active && (
                           <span
                             aria-hidden="true"
-                            className="absolute left-3 right-3 -bottom-1 h-[2px] rounded-full bg-slate-500 dark:bg-[#818CF8]"
+                            className="absolute left-3 right-3 -bottom-1 h-[2px] rounded-full bg-slate-400 dark:bg-slate-500"
                           />
                         )}
                       </button>
@@ -1269,9 +1314,10 @@ export function NestsView({
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-2">
+                  <div className="space-y-4 pb-2">
                     {filteredMembers.map((member) => {
                       const isSelf = member.id === user.id;
+                      const isFollowing = followedAuthorIds.includes(member.id);
                       const showAllSkills = !!expandedMemberSkills[member.id];
                       const visibleSkills = showAllSkills
                         ? member.skills
@@ -1281,108 +1327,128 @@ export function NestsView({
                       return (
                         <div
                           key={member.id}
-                          className="p-4 sm:p-5 rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between gap-4"
+                          className="p-4 sm:p-5 rounded-[24px] border border-slate-200/90 hover:border-[#7C3AED]/45 dark:border-slate-800 dark:hover:border-[#818CF8]/45 bg-white dark:bg-slate-900 shadow-[0_3px_14px_rgba(15,23,42,0.03)] space-y-3.5 transition-colors"
                         >
-                          <div className="space-y-3">
-                            <div className="flex items-start gap-3.5">
-                              <button
-                                type="button"
-                                onClick={() => onOpenUserProfile(member.id)}
-                                className="relative shrink-0 rounded-full cursor-pointer group"
-                                aria-label={`View ${member.name}'s profile`}
-                              >
-                                <div className="p-[2px] rounded-full bg-gradient-to-tr from-[#6338F6] via-[#8B5CF6] to-[#4F39F6]">
-                                  <div className="p-[2px] rounded-full bg-white dark:bg-slate-900">
-                                    <Avatar
-                                      name={member.name}
-                                      src={member.avatar}
-                                      size="md"
-                                      shape="circle"
-                                      className="w-12 h-12"
-                                    />
-                                  </div>
-                                </div>
-                                <span
-                                  className={`absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${
-                                    member.active ? 'bg-emerald-500' : 'bg-orange-400'
-                                  }`}
-                                />
-                              </button>
-
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => onOpenUserProfile(member.id)}
-                                    className="text-[15.5px] font-extrabold text-slate-900 dark:text-white hover:text-[#5B43F6] dark:hover:text-[#818CF8] truncate cursor-pointer"
-                                  >
-                                    {member.name}
-                                  </button>
-                                  {member.verified && (
-                                    <VerifiedCircle color={member.verifiedColor} />
-                                  )}
-                                </div>
-
-                                <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                                  <span>{member.role}</span>
-                                  <span className="mx-1">·</span>
-                                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                                    {member.organization}
-                                  </span>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] mt-1">
-                                  <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                                    <MapPin className="w-3 h-3 text-slate-400" />
-                                    <span>{member.location}</span>
-                                  </span>
-                                  <span className="text-slate-300 dark:text-slate-700">·</span>
-                                  <span className="inline-flex items-center gap-1 font-semibold text-[#5B43F6] dark:text-[#818CF8]">
-                                    <Star className="w-3 h-3 fill-current" />
-                                    <span>{member.sharedInterests} shared interests</span>
-                                  </span>
+                          <div className="flex items-start gap-3.5">
+                            <button
+                              type="button"
+                              onClick={() => onOpenUserProfile(member.id)}
+                              className="relative shrink-0 rounded-full cursor-pointer group"
+                              aria-label={`View ${member.name}'s profile`}
+                            >
+                              <div className="p-[2px] rounded-full bg-gradient-to-tr from-[#6B33FA] via-[#8B5CF6] to-[#5B43F6]">
+                                <div className="p-[1.5px] rounded-full bg-white dark:bg-slate-900">
+                                  <Avatar
+                                    name={member.name}
+                                    src={member.avatar}
+                                    size="md"
+                                    shape="circle"
+                                    className="w-[50px] h-[50px]"
+                                  />
                                 </div>
                               </div>
-                            </div>
+                              <span
+                                className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${
+                                  member.active ? 'bg-emerald-500' : 'bg-orange-400'
+                                }`}
+                              />
+                            </button>
 
-                            <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                              {member.bio}
-                            </p>
-
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                              {visibleSkills.map((skill, idx) => (
-                                <span key={skill} className="inline-flex items-center gap-2">
-                                  {idx > 0 && <span aria-hidden="true">·</span>}
-                                  <span className="font-medium text-slate-700 dark:text-slate-300">
-                                    {skill}
-                                  </span>
-                                </span>
-                              ))}
-                              {hiddenCount > 0 && !showAllSkills && (
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    setExpandedMemberSkills((prev) => ({
-                                      ...prev,
-                                      [member.id]: true,
-                                    }))
-                                  }
-                                  className="text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:underline cursor-pointer"
+                                  onClick={() => onOpenUserProfile(member.id)}
+                                  className="text-[16px] font-extrabold text-slate-900 dark:text-white hover:text-[#6B33FA] dark:hover:text-[#A5B4FC] truncate cursor-pointer transition-colors"
                                 >
-                                  +{hiddenCount} more
+                                  {member.name}
                                 </button>
-                              )}
+                                {member.verified && (
+                                  <VerifiedCircle color={member.verifiedColor} />
+                                )}
+                              </div>
+
+                              <div className="text-[12.5px] text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                                <span>{member.role}</span>
+                                <span className="mx-1 text-slate-300 dark:text-slate-600">·</span>
+                                <span className="font-bold text-slate-900 dark:text-white">
+                                  {member.organization}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] mt-1">
+                                <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400">
+                                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  <span>{member.location}</span>
+                                </span>
+                                <span className="text-slate-300 dark:text-slate-700">·</span>
+                                <span className="inline-flex items-center gap-1 font-semibold text-[#6B33FA] dark:text-[#A5B4FC]">
+                                  <Star className="w-3.5 h-3.5 fill-current shrink-0" />
+                                  <span>{member.sharedInterests} shared interests</span>
+                                </span>
+                              </div>
                             </div>
                           </div>
 
+                          <p className="text-[13.5px] text-slate-700 dark:text-slate-200 leading-relaxed">
+                            {member.bio}
+                          </p>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            {visibleSkills.map((skill) => (
+                              <span
+                                key={skill}
+                                className="px-3 py-1 rounded-full bg-[#F1F5F9] dark:bg-slate-800 text-[12px] font-medium text-slate-700 dark:text-slate-200"
+                              >
+                                {skill}
+                              </span>
+                            ))}
+                            {hiddenCount > 0 && !showAllSkills && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedMemberSkills((prev) => ({
+                                    ...prev,
+                                    [member.id]: true,
+                                  }))
+                                }
+                                className="px-3 py-1 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] dark:bg-slate-800 dark:hover:bg-slate-700 text-[12px] font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                              >
+                                +{hiddenCount} more
+                              </button>
+                            )}
+                          </div>
+
                           {!isSelf && (
-                            <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <div className="pt-3.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-3">
+                              <button
+                                type="button"
+                                onClick={() => onToggleFollowAuthor(member.id, member.name)}
+                                className={`h-10.5 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
+                                  isFollowing
+                                    ? 'border border-[#6B33FA]/35 bg-[#F5F2FF] dark:bg-indigo-950/60 text-[#6B33FA] dark:text-[#A5B4FC]'
+                                    : 'border border-slate-200/95 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white'
+                                }`}
+                              >
+                                {isFollowing ? (
+                                  <>
+                                    <UserCheck className="w-4 h-4 text-[#6B33FA] dark:text-[#A5B4FC]" />
+                                    <span>Following</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserPlus className="w-4 h-4 text-[#6B33FA] dark:text-[#A5B4FC]" />
+                                    <span>Follow</span>
+                                  </>
+                                )}
+                              </button>
+
                               <button
                                 type="button"
                                 onClick={() => handleMessageMember(member)}
-                                className="w-full h-10 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_4px_14px_rgba(124,58,237,0.28)] transition-colors cursor-pointer"
+                                className="h-10.5 rounded-full bg-[#6B33FA] hover:bg-[#5A24E8] text-white text-[13px] font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_6px_16px_rgba(107,51,250,0.26)] active:scale-[0.98] transition-all cursor-pointer"
                               >
-                                <MessageCircle className="w-3.5 h-3.5" />
+                                <MessageCircle className="w-4 h-4" />
                                 <span>Message</span>
                               </button>
                             </div>
@@ -1391,6 +1457,8 @@ export function NestsView({
                       );
                     })}
                   </div>
+                )}
+                  </>
                 )}
               </div>
             )}
@@ -1402,108 +1470,29 @@ export function NestsView({
       <NestProfileModal
         open={nestProfileOpen}
         nest={activeNest}
+        currentUser={user}
+        followedAuthorIds={followedAuthorIds}
+        onToggleFollow={onToggleFollowAuthor}
+        onMessagePeer={handleMessagePeerById}
+        onOpenUserProfile={onOpenUserProfile}
         initialFocus={nestProfileFocus}
         onClose={() => setNestProfileOpen(false)}
         onUpdateNest={onUpdateNest}
         onInviteMemberToNest={onInviteMemberToNest}
       />
 
-      {/* CREATE SUB-NEST MODAL */}
-      {subNestModalOpen &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Create Sub-Nest"
-            className="fixed inset-0 z-50 flex items-start justify-center pt-10 sm:pt-16 p-4 bg-slate-950/55 backdrop-blur-[2px] overflow-y-auto"
-            onClick={() => setSubNestModalOpen(false)}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xl"
-            >
-              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Create Sub-Nest
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setSubNestModalOpen(false)}
-                  className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <form onSubmit={handleCreateSubNestSubmit} className="p-5 space-y-3.5">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Spin off a focused group or project from {activeNest.name}.
-                </p>
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                    New Sub-Nest Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={subNestName}
-                    onChange={(e) => setSubNestName(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl bg-[#FAFBFD] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                    People to Include
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    {activeNest.members.slice(0, 6).map((m) => {
-                      const included = subNestMemberIds.includes(m.id);
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() =>
-                            setSubNestMemberIds((prev) =>
-                              prev.includes(m.id)
-                                ? prev.filter((id) => id !== m.id)
-                                : [...prev, m.id]
-                            )
-                          }
-                          className={`p-2 rounded-xl border flex items-center gap-2 text-left text-xs cursor-pointer ${
-                            included
-                              ? 'border-[#5B43F6] bg-indigo-50/60 dark:bg-indigo-950/40'
-                              : 'border-slate-200 dark:border-slate-800'
-                          }`}
-                        >
-                          <Avatar name={m.name} src={m.avatar} size="xs" shape="circle" />
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate flex-1">
-                            {m.name}
-                          </span>
-                          {included && <Check className="w-3.5 h-3.5 text-[#5B43F6]" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setSubNestModalOpen(false)}
-                    className="h-9 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="h-9 px-4 rounded-xl bg-[#5B43F6] hover:bg-[#4A32E5] text-white text-xs font-bold cursor-pointer"
-                  >
-                    Create Sub-Nest
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>,
-          document.body
-        )}
+      {/* CREATE SUB-NEST MODAL (Image 1) */}
+      <CreateSubNestModal
+        open={subNestModalOpen}
+        parentNest={activeNest}
+        currentUser={user}
+        followedAuthorIds={followedAuthorIds}
+        onToggleFollow={onToggleFollowAuthor}
+        onMessagePeer={handleMessagePeerById}
+        onOpenUserProfile={onOpenUserProfile}
+        onClose={() => setSubNestModalOpen(false)}
+        onCreate={onCreateSubNest}
+      />
 
       {/* END-TO-END ENCRYPTION VERIFICATION SHEET (Prototype DM Flow) */}
       {e2eeModalOpen && activeDm && (

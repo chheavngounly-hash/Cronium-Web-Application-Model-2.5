@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   Camera,
@@ -256,16 +257,16 @@ export function ProfilePhotoFramesModal({
     onClose();
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Professional Photo & Frames"
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 px-4 pb-6 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[460px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-[460px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[28px] shadow-2xl overflow-hidden flex flex-col max-h-[84vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Handle Pill */}
@@ -439,7 +440,8 @@ export function ProfilePhotoFramesModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -474,17 +476,17 @@ export function ProfileCoverBackgroundModal({
     reader.readAsDataURL(file);
   };
 
-  return (
+  return createPortal(
     <>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Profile Cover Background"
-        className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+        className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-start justify-center pt-10 sm:pt-16 px-4 pb-6 overflow-y-auto"
         onClick={onClose}
       >
         <div
-          className="w-full max-w-[440px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+          className="w-full max-w-[460px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[28px] shadow-2xl overflow-hidden flex flex-col max-h-[84vh]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Top Handle Pill */}
@@ -651,6 +653,7 @@ export function ProfileCoverBackgroundModal({
           />
         </div>
       )}
-    </>
+    </>,
+    document.body
   );
 }

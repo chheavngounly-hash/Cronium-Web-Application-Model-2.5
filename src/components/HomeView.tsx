@@ -523,7 +523,7 @@ export function HomeView({
 
   return (
     <div className="view-enter w-full max-w-[590px] pb-10">
-      <div className="bg-[#FAFBFD] dark:bg-slate-900/95 rounded-[30px] border border-slate-200/90 dark:border-slate-800 shadow-[0_14px_40px_rgba(15,23,42,0.06)] p-4 sm:p-5 space-y-4">
+      <div className="bg-white dark:bg-slate-900 rounded-[30px] border border-slate-200/90 dark:border-slate-800 shadow-[0_14px_40px_rgba(15,23,42,0.06)] p-4 sm:p-5 space-y-4">
           {/* Top Inner Bar matching Image 3: Cronium brand + Unlock More pill + Notification Bell */}
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 min-w-0">
