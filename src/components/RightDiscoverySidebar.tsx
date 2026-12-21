@@ -11,7 +11,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
-import { PEER_PROFILES } from '../data/croniumData';
+import { PEER_PROFILES, VERIFIED_COVER_BACKDROPS } from '../data/croniumData';
 import type { Nest } from '../types/cronium';
 
 interface RightDiscoverySidebarProps {
@@ -113,14 +113,9 @@ export function RightDiscoverySidebar({
 
         <div className="space-y-2">
           {matchedNests.map((nest, idx) => {
-            const showInitialsCircle = idx === 1;
-            const initials = nest.name
-              .split(/\s+/)
-              .filter((w) => w !== '&')
-              .slice(0, 2)
-              .map((w) => w[0])
-              .join('')
-              .toUpperCase();
+            const coverSrc =
+              nest.coverImage ||
+              VERIFIED_COVER_BACKDROPS[idx % VERIFIED_COVER_BACKDROPS.length]?.url;
 
             return (
               <div
@@ -133,16 +128,16 @@ export function RightDiscoverySidebar({
                   className="flex items-center gap-2.5 min-w-0 flex-1 text-left group cursor-pointer"
                 >
                   <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 ring-1 ring-slate-200/80 dark:ring-slate-700 bg-slate-900">
-                    {!showInitialsCircle && nest.coverImage ? (
+                    {coverSrc ? (
                       <img
-                        src={nest.coverImage}
+                        src={coverSrc}
                         alt={nest.name}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-white text-[13px] font-bold bg-gradient-to-br from-[#7C5CFF] to-[#5B43F6]">
-                        {initials}
+                        {nest.name.slice(0, 2).toUpperCase()}
                       </div>
                     )}
                   </div>

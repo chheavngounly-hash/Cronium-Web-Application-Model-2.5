@@ -1898,7 +1898,7 @@ export default function App() {
             onToggleEvents={handleToggleEventsFromSidebar}
             onToggleJoinNest={handleToggleJoinNest}
             onOpenCreateNest={() => setCreateNestOpen(true)}
-            onOpenRustMatcher={handleOpenRustMatcher}
+            onOpenRustMatcher={() => setActiveSection('home')}
             onOpenUserProfile={handleOpenUserProfile}
             onOpenPeopleSearch={handleOpenPeopleSearch}
           />
