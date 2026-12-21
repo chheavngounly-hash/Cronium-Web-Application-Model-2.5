@@ -13,6 +13,7 @@ import {
   Copy,
   Crown,
   Database,
+  EyeOff,
   Fingerprint,
   KeyRound,
   Laptop,
@@ -117,6 +118,8 @@ export function CommunitiesModal({
   joinedNests,
   onOpenNest,
   onOpenUpgrade,
+  onToggleHideCommunities,
+  onToggleHideConnections,
   onMessageUser,
   onOpenUserProfile,
 }: {
@@ -127,6 +130,8 @@ export function CommunitiesModal({
   joinedNests: Nest[];
   onOpenNest: (nestId: string) => void;
   onOpenUpgrade: () => void;
+  onToggleHideCommunities?: () => void;
+  onToggleHideConnections?: () => void;
   onMessageUser?: (peerId: string) => void;
   onOpenUserProfile?: (userId: string) => void;
 }) {
@@ -140,6 +145,8 @@ export function CommunitiesModal({
       initialTab="communities"
       onOpenNest={onOpenNest}
       onOpenUpgrade={onOpenUpgrade}
+      onToggleHideCommunities={onToggleHideCommunities}
+      onToggleHideConnections={onToggleHideConnections}
       onMessageUser={onMessageUser ?? (() => {})}
       onOpenUserProfile={onOpenUserProfile ?? (() => {})}
     />
@@ -158,6 +165,8 @@ export function ConnectionsModal({
   initialTab = 'connections',
   onOpenNest,
   onOpenUpgrade,
+  onToggleHideCommunities,
+  onToggleHideConnections,
   onMessageUser,
   onOpenUserProfile,
 }: {
@@ -171,6 +180,8 @@ export function ConnectionsModal({
   onToggleFollow?: (authorId: string, authorName: string) => void;
   onOpenNest?: (nestId: string) => void;
   onOpenUpgrade?: () => void;
+  onToggleHideCommunities?: () => void;
+  onToggleHideConnections?: () => void;
   onMessageUser: (peerId: string) => void;
   onOpenUserProfile: (userId: string) => void;
 }) {
@@ -189,7 +200,26 @@ export function ConnectionsModal({
   if (!open) return null;
 
   const isLockedCommunities = !isOwnProfile && profile.hideCommunitiesOnProfile;
-  const communitiesCount = joinedNests.length || profile.communitiesCount;
+  const isFreePlan = profile.tier === 'free';
+  const communitiesCount = joinedNests.length || profile.communitiesCount || 0;
+
+  const handleHideConnectionsAction = () => {
+    if (isFreePlan && onOpenUpgrade) {
+      onClose();
+      onOpenUpgrade();
+      return;
+    }
+    onToggleHideConnections?.();
+  };
+
+  const handleHideCommunitiesAction = () => {
+    if (isFreePlan && onOpenUpgrade) {
+      onClose();
+      onOpenUpgrade();
+      return;
+    }
+    onToggleHideCommunities?.();
+  };
 
   return createPortal(
     <div
@@ -203,7 +233,7 @@ export function ConnectionsModal({
         className="w-full max-w-[460px] max-h-[84vh] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-[28px] shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Header matching reference screenshot */}
+        {/* Top Header matching reference screenshots */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3 shrink-0 bg-white dark:bg-slate-900">
           <button
             type="button"
@@ -218,7 +248,9 @@ export function ConnectionsModal({
               {profile.name}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-              {profile.connectionsCount.toLocaleString()} Network Connections
+              {activeTab === 'communities'
+                ? `${communitiesCount} Verified Communities`
+                : `${profile.connectionsCount.toLocaleString()} Network Connections`}
             </p>
           </div>
         </div>
@@ -385,10 +417,28 @@ export function ConnectionsModal({
             joinedNests.map((nest) => (
               <div
                 key={nest.id}
-                className="p-3.5 rounded-[20px] border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3"
+                onClick={() => {
+                  if (!onOpenNest) return;
+                  onClose();
+                  onOpenNest(nest.id);
+                }}
+                role={onOpenNest ? 'button' : undefined}
+                tabIndex={onOpenNest ? 0 : undefined}
+                onKeyDown={(e) => {
+                  if (onOpenNest && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onClose();
+                    onOpenNest(nest.id);
+                  }
+                }}
+                className={`p-3.5 rounded-[20px] border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 transition-colors ${
+                  onOpenNest
+                    ? 'hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer'
+                    : ''
+                }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-full overflow-hidden bg-slate-900 shrink-0 ring-1 ring-slate-200/80 dark:ring-slate-700">
+                  <div className="w-11 h-11 rounded-2xl overflow-hidden bg-slate-900 shrink-0 ring-1 ring-slate-200/80 dark:ring-slate-700">
                     {nest.coverImage ? (
                       <img
                         src={nest.coverImage}
@@ -410,32 +460,130 @@ export function ConnectionsModal({
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[14px] font-extrabold text-slate-900 dark:text-white truncate">
-                      {nest.name}
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[14px] font-extrabold text-slate-900 dark:text-white truncate">
+                        {nest.name}
+                      </span>
+                      <span
+                        aria-label="Verified community"
+                        className="w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 bg-[#F59E0B] text-white"
+                      >
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      </span>
                     </div>
-                    <div className="text-[12px] font-semibold text-[#059669] dark:text-emerald-400 mt-0.5">
-                      {nest.activeMembers} Online
+                    <div className="text-[12px] font-semibold text-[#059669] dark:text-emerald-400 mt-0.5 tabular-nums">
+                      Active · {nest.activeMembers} Online
                     </div>
-                    <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      {nest.category} · {nest.members.length} members
+                    <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">
+                      {nest.category} · {nest.totalMembers.toLocaleString()} members
                     </div>
                   </div>
                 </div>
-                {onOpenNest && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenNest(nest.id);
-                    }}
-                    className="h-9 px-3.5 rounded-full bg-[#6B33FA] hover:bg-[#5A24E8] text-white text-[12.5px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                  >
-                    <span>Open</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                )}
               </div>
             ))
+          )}
+
+          {/* Bottom Hide My Connections / Hide My Communities Bar (referencing attached screenshots) */}
+          {isOwnProfile && activeTab === 'connections' && (
+            <div className="p-3.5 sm:p-4 rounded-[20px] border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                  <EyeOff className="w-[18px] h-[18px]" strokeWidth={1.9} />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[13.5px] font-bold text-slate-900 dark:text-white leading-tight truncate">
+                      Hide my connections
+                    </span>
+                    {isFreePlan && (
+                      <Lock
+                        className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0"
+                        strokeWidth={2.2}
+                      />
+                    )}
+                  </div>
+                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                    {isFreePlan
+                      ? 'Subscribe to hide connections · At least 1 stays visible'
+                      : profile.hideConnectionsOnProfile
+                        ? 'Connections hidden from visitors · At least 1 stays visible'
+                        : 'Visible to everyone · At least 1 stays visible'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(!isFreePlan && profile.hideConnectionsOnProfile)}
+                aria-label="Hide my connections"
+                onClick={handleHideConnectionsAction}
+                className={`relative w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 cursor-pointer ${
+                  !isFreePlan && profile.hideConnectionsOnProfile
+                    ? 'bg-[#059669]'
+                    : 'bg-slate-300/90 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    !isFreePlan && profile.hideConnectionsOnProfile
+                      ? 'translate-x-5'
+                      : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+          )}
+
+          {isOwnProfile && activeTab === 'communities' && (
+            <div className="p-3.5 sm:p-4 rounded-[20px] border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                  <EyeOff className="w-[18px] h-[18px]" strokeWidth={1.9} />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[13.5px] font-bold text-slate-900 dark:text-white leading-tight truncate">
+                      Hide my communities
+                    </span>
+                    {isFreePlan && (
+                      <Lock
+                        className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0"
+                        strokeWidth={2.2}
+                      />
+                    )}
+                  </div>
+                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                    {isFreePlan
+                      ? 'Subscribe to hide communities · At least 1 stays visible'
+                      : profile.hideCommunitiesOnProfile
+                        ? 'Communities hidden from visitors · At least 1 stays visible'
+                        : 'Visible to everyone · At least 1 stays visible'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(!isFreePlan && profile.hideCommunitiesOnProfile)}
+                aria-label="Hide my communities"
+                onClick={handleHideCommunitiesAction}
+                className={`relative w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 cursor-pointer ${
+                  !isFreePlan && profile.hideCommunitiesOnProfile
+                    ? 'bg-[#059669]'
+                    : 'bg-slate-300/90 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    !isFreePlan && profile.hideCommunitiesOnProfile
+                      ? 'translate-x-5'
+                      : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
           )}
         </div>
       </div>

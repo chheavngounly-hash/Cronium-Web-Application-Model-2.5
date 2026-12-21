@@ -135,31 +135,27 @@ export function getNestIcebreakers(
   nestId: string,
   nestName: string,
   channelName: string
-): [string, string, string] {
-  const scripts = NEST_ICEBREAKER_SCRIPTS[nestId];
+): string[] {
+  const isGeneral = channelName === 'general';
   const isLocal = channelName === 'local-conversation';
-  if (scripts && (channelName === 'general' || isLocal)) {
-    return isLocal ? scripts.local : scripts.main;
+  if (!isGeneral && !isLocal) {
+    return [];
+  }
+  const scripts = NEST_ICEBREAKER_SCRIPTS[nestId];
+  if (scripts) {
+    return isLocal ? [...scripts.local] : [...scripts.main];
   }
   if (isLocal) {
     return [
-      "Hey neighbors! Anyone nearby up for a local meetup? 👋",
-      "Nothing beats good conversation over a warm drink — what's your favorite neighborhood café or park walk? ☕",
-      `Drop your city below so nearby members in ${nestName} can plan a casual weekend catch-up!`,
-    ];
-  }
-  if (channelName !== 'general') {
-    const readableTopic = channelName.replace(/-/g, ' ');
-    return [
-      `Hey everyone! What's on your mind around ${readableTopic} today? 👋`,
-      `Always helpful swapping notes here — share one quick tip, link, or question to kick things off!`,
-      `Curious how folks are tackling ${readableTopic} this week. Anyone want to brainstorm together? ✨`,
+      'Hey neighbors! Anyone nearby up for a local coffee chat or meetup? 👋',
+      `Drop your city or neighborhood if you'd enjoy a relaxed weekend ${nestName} hangout!`,
+      'Any cool local events, workshops, or community spots worth checking out near you this week? ✨',
     ];
   }
   return [
-    `Hey everyone! What's one project, curiosity, or everyday win on your mind this week? 👋`,
-    `Always fun welcoming new faces to ${nestName} — feel free to drop a quick hello below!`,
-    `What's one helpful tip or favorite story you'd love to share with the group today? ✨`,
+    `Hey everyone! What's one project, curiosity, or everyday win on your mind in ${nestName} this week? 👋`,
+    `Always great swapping ideas here — what's a small tip, resource, or favorite highlight you'd recommend to the group?`,
+    `Curious what everyone in ${nestName} is excited to learn or explore next — drop a quick note! ✨`,
   ];
 }
 

@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Ban,
+  Bell,
+  BellOff,
   Bot,
+  Calendar,
   Check,
   ChevronLeft,
+  Download,
   GitBranch,
+  Image as ImageIcon,
   LogOut,
   MapPin,
   MessageCircle,
   Mic,
-  MicOff,
   MoreVertical,
   Phone,
   PhoneOff,
+  Pin,
   Plus,
   Search,
   Send,
@@ -20,11 +26,10 @@ import {
   Smile,
   Sparkles,
   Star,
+  Trash2,
   UserCheck,
   UserPlus,
   Video,
-  VideoOff,
-  Volume2,
   X,
 } from 'lucide-react';
 import { getNestIcebreakers } from '../data/channelConversations';
@@ -39,6 +44,7 @@ import type {
 import { AiPeoplePromptPanel } from './AiPeoplePromptPanel';
 import { Avatar } from './Avatar';
 import { CreateSubNestModal } from './CreateSubNestModal';
+import { DmCallModal } from './DmCallModal';
 import { EventsPanel } from './EventsPanel';
 import { NestProfileModal } from './NestProfileModal';
 
@@ -67,6 +73,7 @@ interface NestsViewProps {
   onSelectDm: (dmId: string | null) => void;
   onCloseEventsView: () => void;
   onSendDm: (threadId: string, content: string) => void;
+  onClearDmMessages?: (threadId: string) => void;
   onStartDmWithPeer: (peer: {
     id: string;
     name: string;
@@ -95,7 +102,44 @@ interface NestsViewProps {
 }
 
 const QUICK_EMOJIS = ['✨', '🙌', '🛠️', '⚡', '🔥', '💡'];
-const CHANNEL_USAGE_STORAGE_KEY = 'cronium_channel_usage_v1';
+const CHANNEL_TIME_USAGE_STORAGE_KEY = 'cronium_channel_time_usage_v1';
+const USED_ICEBREAKERS_STORAGE_KEY = 'cronium_used_icebreaker_channels_v1';
+
+function loadUsedIcebreakerChannels(): Record<string, boolean> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const saved = window.localStorage.getItem(USED_ICEBREAKERS_STORAGE_KEY);
+    if (!saved) return {};
+    const parsed = JSON.parse(saved) as Record<string, unknown>;
+    const clean: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v === true) {
+        clean[k] = true;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+function loadChannelTimeUsage(): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const saved = window.localStorage.getItem(CHANNEL_TIME_USAGE_STORAGE_KEY);
+    if (!saved) return {};
+    const parsed = JSON.parse(saved) as Record<string, unknown>;
+    const clean: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        clean[k] = v;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
 
 function VerifiedCircle({ color }: { color?: 'emerald' | 'amber' }) {
   if (!color) return null;
@@ -130,6 +174,7 @@ export function NestsView({
   onSelectDm,
   onCloseEventsView,
   onSendDm,
+  onClearDmMessages,
   onStartDmWithPeer,
   onToggleJoinNest,
   onToggleFollowAuthor,
@@ -144,15 +189,15 @@ export function NestsView({
 }: NestsViewProps) {
   const [activeTab, setActiveTab] = useState<'chat' | 'members'>('chat');
 
-  // Channel usage frequency tracker (moves most-used subsequent sections to the front)
-  const [channelUsageCounts, setChannelUsageCounts] = useState<Record<string, number>>(() => {
-    try {
-      const saved = window.localStorage.getItem(CHANNEL_USAGE_STORAGE_KEY);
-      return saved ? (JSON.parse(saved) as Record<string, number>) : {};
-    } catch {
-      return {};
-    }
-  });
+  // Time-frequency tracker per Nest section (channel): highest time usage moves to the front/left
+  const [channelTimeUsageMs, setChannelTimeUsageMs] = useState<Record<string, number>>(() =>
+    loadChannelTimeUsage()
+  );
+  const [usedIcebreakerChannels, setUsedIcebreakerChannels] = useState<Record<string, boolean>>(() =>
+    loadUsedIcebreakerChannels()
+  );
+  const channelEnteredAtRef = useRef<number>(Date.now());
+  const trackedChannelIdRef = useRef<string | null>(null);
 
   // Nest options menu, Nest Profile modal, and Sub-Nest modal
   const [nestMenuOpen, setNestMenuOpen] = useState(false);
@@ -167,7 +212,7 @@ export function NestsView({
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const chatInputRef = useRef<HTMLInputElement | null>(null);
 
-  // DM composer, E2EE sheet, reactions, and live Call bar state
+  // DM composer, E2EE sheet, reactions, live Call modal, and rich DM options state
   const [dmDraft, setDmDraft] = useState('');
   const [dmMenuOpen, setDmMenuOpen] = useState(false);
   const [dmEmojiTrayOpen, setDmEmojiTrayOpen] = useState(false);
@@ -177,16 +222,26 @@ export function NestsView({
   >({});
   const [e2eeModalOpen, setE2eeModalOpen] = useState(false);
   const [activeCallMode, setActiveCallMode] = useState<'voice' | 'video' | null>(null);
+  const [callMinimized, setCallMinimized] = useState(false);
+  const [callElapsedSeconds, setCallElapsedSeconds] = useState(0);
   const [callMuted, setCallMuted] = useState(false);
-  const [callVideoOff, setCallVideoOff] = useState(false);
+  const [dmSearchOpen, setDmSearchOpen] = useState(false);
+  const [dmSearchQuery, setDmSearchQuery] = useState('');
+  const [dmSharedMediaOpen, setDmSharedMediaOpen] = useState(false);
+  const [dmScheduleOpen, setDmScheduleOpen] = useState(false);
+  const [scheduleTitle, setScheduleTitle] = useState('Quick Coffee & Catch-Up');
+  const [scheduleSlot, setScheduleSlot] = useState('Tomorrow · 4:00 PM');
+  const [confirmClearDm, setConfirmClearDm] = useState(false);
+  const [dmActionNotice, setDmActionNotice] = useState<string | null>(null);
+  const [mutedDmIds, setMutedDmIds] = useState<Record<string, boolean>>({});
+  const [pinnedDmIds, setPinnedDmIds] = useState<Record<string, boolean>>({});
+  const [blockedDmIds, setBlockedDmIds] = useState<Record<string, boolean>>({});
   const dmScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Members filter & AI prompt bar state
   const [memberSearch, setMemberSearch] = useState('');
   const [memberPromptOpen, setMemberPromptOpen] = useState(false);
-  const [memberFilter, setMemberFilter] = useState<
-    'all' | 'online' | 'verified' | 'open_to_follow'
-  >('all');
+  const [memberFilter, setMemberFilter] = useState<'all' | 'online' | 'verified'>('all');
   const [expandedMemberSkills, setExpandedMemberSkills] = useState<Record<string, boolean>>({});
 
   const activeNest = nests.find((n) => n.id === activeNestId) ?? nests[0];
@@ -203,36 +258,103 @@ export function NestsView({
   );
   const activeDm = activeDmId ? directMessages.find((d) => d.id === activeDmId) ?? null : null;
 
-  // Order channels by usage frequency (highest usage moves to front, preserving original order on ties)
+  const isViewingChannelChat = activeTab === 'chat' && !activeDm && !eventsViewOpen;
+
+  const flushActiveChannelTime = useCallback(() => {
+    const now = Date.now();
+    const currentId = trackedChannelIdRef.current;
+    const elapsed = Math.max(0, now - channelEnteredAtRef.current);
+    channelEnteredAtRef.current = now;
+    if (!currentId || elapsed <= 0) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    setChannelTimeUsageMs((prev) => ({
+      ...prev,
+      [currentId]: (prev[currentId] ?? 0) + elapsed,
+    }));
+  }, []);
+
+  useEffect(() => {
+    flushActiveChannelTime();
+    trackedChannelIdRef.current = isViewingChannelChat ? activeChannel.id : null;
+    channelEnteredAtRef.current = Date.now();
+  }, [activeChannel.id, isViewingChannelChat, flushActiveChannelTime]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      flushActiveChannelTime();
+    }, 1000);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        flushActiveChannelTime();
+      } else {
+        channelEnteredAtRef.current = Date.now();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      flushActiveChannelTime();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [flushActiveChannelTime]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        CHANNEL_TIME_USAGE_STORAGE_KEY,
+        JSON.stringify(channelTimeUsageMs)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [channelTimeUsageMs]);
+
+  // Order Nest sections by time usage (highest time usage moves to the front, pushing less-used sections right)
   const orderedChannels = useMemo(() => {
     return activeNest.channels
-      .map((ch, index) => ({ ch, index, count: channelUsageCounts[ch.id] ?? 0 }))
-      .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.index - b.index))
+      .map((ch, index) => ({ ch, index, usageMs: channelTimeUsageMs[ch.id] ?? 0 }))
+      .sort((a, b) => (b.usageMs !== a.usageMs ? b.usageMs - a.usageMs : a.index - b.index))
       .map((entry) => entry.ch);
-  }, [activeNest.channels, channelUsageCounts]);
+  }, [activeNest.channels, channelTimeUsageMs]);
 
   const handleChannelTabClick = (channelId: string) => {
-    setChannelUsageCounts((prev) => {
-      const next = { ...prev, [channelId]: (prev[channelId] ?? 0) + 1 };
-      try {
-        window.localStorage.setItem(CHANNEL_USAGE_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage quota errors
-      }
-      return next;
-    });
+    flushActiveChannelTime();
+    setChannelTimeUsageMs((prev) => ({
+      ...prev,
+      [channelId]: (prev[channelId] ?? 0) + 1000,
+    }));
     onSelectChannel(channelId);
   };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        USED_ICEBREAKERS_STORAGE_KEY,
+        JSON.stringify(usedIcebreakerChannels)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [usedIcebreakerChannels]);
 
   const channelIcebreakers = useMemo(
     () => getNestIcebreakers(activeNest.id, activeNest.name, activeChannel.name),
     [activeNest.id, activeNest.name, activeChannel.name]
   );
 
+  const showChannelIcebreakers =
+    channelIcebreakers.length > 0 && !usedIcebreakerChannels[activeChannel.id];
+
   const handleUseIcebreakerPill = (promptText: string) => {
     const trimmed = promptText.trim();
-    if (!trimmed) return;
+    if (!trimmed || usedIcebreakerChannels[activeChannel.id]) return;
     onSendChannelMessage(activeChannel.id, trimmed);
+    setUsedIcebreakerChannels((prev) => ({
+      ...prev,
+      [activeChannel.id]: true,
+    }));
     setDraft('');
     setComposerEmojiOpen(false);
   };
@@ -261,20 +383,73 @@ export function NestsView({
 
   useEffect(() => {
     setActiveCallMode(null);
+    setCallMinimized(false);
+    setCallElapsedSeconds(0);
+    setCallMuted(false);
     setE2eeModalOpen(false);
+    setDmMenuOpen(false);
+    setDmSearchOpen(false);
+    setDmSearchQuery('');
+    setDmSharedMediaOpen(false);
+    setDmScheduleOpen(false);
+    setConfirmClearDm(false);
+    setDmActionNotice(null);
   }, [activeDmId]);
+
+  useEffect(() => {
+    if (!activeCallMode) {
+      setCallElapsedSeconds(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setCallElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeCallMode]);
+
+  useEffect(() => {
+    if (!dmActionNotice) return;
+    const t = window.setTimeout(() => setDmActionNotice(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [dmActionNotice]);
+
+  const startDmCall = (mode: 'voice' | 'video') => {
+    setDmMenuOpen(false);
+    setActiveCallMode(mode);
+    setCallMinimized(false);
+    setCallMuted(false);
+    setCallElapsedSeconds(0);
+  };
+
+  const handleExportDmChat = () => {
+    if (!activeDm) return;
+    const lines = [
+      `Conversation with ${activeDm.peerName} (${activeDm.peerRole})`,
+      '---',
+      ...activeDm.messages.map((m) => `[${m.timestamp}] ${m.senderName}: ${m.content}`),
+    ].join('\n');
+    try {
+      const blob = new Blob([lines], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `chat-${activeDm.peerName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setDmActionNotice('Chat transcript downloaded');
+    } catch {
+      void navigator.clipboard?.writeText(lines);
+      setDmActionNotice('Chat transcript copied to clipboard');
+    }
+  };
 
   const filteredMembers = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();
     return activeNest.members.filter((m) => {
       if (memberFilter === 'online' && !m.active) return false;
       if (memberFilter === 'verified' && !m.verified) return false;
-      if (
-        memberFilter === 'open_to_follow' &&
-        (m.id === user.id || followedAuthorIds.includes(m.id))
-      ) {
-        return false;
-      }
       if (!q) return true;
       return (
         m.name.toLowerCase().includes(q) ||
@@ -284,7 +459,7 @@ export function NestsView({
         m.skills.some((s) => s.toLowerCase().includes(q))
       );
     });
-  }, [activeNest.members, memberFilter, memberSearch, followedAuthorIds, user.id]);
+  }, [activeNest.members, memberFilter, memberSearch]);
 
   const onlineMembersCount = activeNest.members.filter((m) => m.active).length;
 
@@ -416,18 +591,34 @@ export function NestsView({
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>Private chat</span>
+                      {pinnedDmIds[activeDm.id] && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-0.5 text-[#633BF5] dark:text-[#A5B4FC] font-semibold">
+                            <Pin className="w-3 h-3" />
+                            Pinned
+                          </span>
+                        </>
+                      )}
+                      {mutedDmIds[activeDm.id] && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-0.5 text-slate-400 font-medium">
+                            <BellOff className="w-3 h-3" />
+                            Muted
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </button>
               </div>
 
-              {/* Clean Outline Header Action Icons: Phone, Video, More */}
+              {/* Clean Outline Header Action Icons: Voice Call, Video Call, Three Vertical Dots */}
               <div className="flex items-center gap-1 shrink-0 relative">
                 <button
                   type="button"
-                  onClick={() =>
-                    setActiveCallMode((prev) => (prev === 'voice' ? null : 'voice'))
-                  }
+                  onClick={() => startDmCall('voice')}
                   aria-label="Start voice call"
                   title="Voice call"
                   className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
@@ -441,9 +632,7 @@ export function NestsView({
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setActiveCallMode((prev) => (prev === 'video' ? null : 'video'))
-                  }
+                  onClick={() => startDmCall('video')}
                   aria-label="Start video call"
                   title="Video call"
                   className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
@@ -460,100 +649,237 @@ export function NestsView({
                   onClick={() => setDmMenuOpen((o) => !o)}
                   aria-label="Chat options"
                   title="Chat options"
-                  className="w-9 h-9 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                  className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <MoreVertical className="w-[18px] h-[18px]" />
                 </button>
 
                 {dmMenuOpen && (
-                  <div className="absolute right-0 top-11 z-30 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 text-xs">
+                  <div className="absolute right-0 top-11 z-30 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 text-xs">
                     <button
                       type="button"
                       onClick={() => {
                         setDmMenuOpen(false);
-                        onOpenUserProfile(activeDm.peerId);
+                        setDmSearchOpen((prev) => !prev);
                       }}
-                      className="w-full px-3.5 py-2 text-left font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
                     >
-                      <UserCheck className="w-3.5 h-3.5 text-slate-400" />
-                      <span>View {activeDm.peerName.split(' ')[0]}&apos;s Profile</span>
+                      <Search className="w-3.5 h-3.5 text-[#633BF5] dark:text-[#A5B4FC]" />
+                      <span>Search in Conversation</span>
                     </button>
+
                     <button
                       type="button"
                       onClick={() => {
                         setDmMenuOpen(false);
-                        setE2eeModalOpen(true);
+                        setDmSharedMediaOpen(true);
                       }}
-                      className="w-full px-3.5 py-2 text-left font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                      className="w-full px-3.5 py-2 text-left font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>Encryption Security</span>
+                      <ImageIcon className="w-3.5 h-3.5 text-sky-500" />
+                      <span>Shared Media &amp; Links</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmMenuOpen(false);
+                        setDmScheduleOpen(true);
+                      }}
+                      className="w-full px-3.5 py-2 text-left font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Calendar className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Schedule Call or Meetup</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmMenuOpen(false);
+                        const nextPinned = !pinnedDmIds[activeDm.id];
+                        setPinnedDmIds((prev) => ({ ...prev, [activeDm.id]: nextPinned }));
+                        setDmActionNotice(nextPinned ? 'Conversation pinned' : 'Conversation unpinned');
+                      }}
+                      className="w-full px-3.5 py-2 text-left font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Pin className="w-3.5 h-3.5 text-amber-500" />
+                      <span>{pinnedDmIds[activeDm.id] ? 'Unpin Conversation' : 'Pin Conversation'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmMenuOpen(false);
+                        const nextMuted = !mutedDmIds[activeDm.id];
+                        setMutedDmIds((prev) => ({ ...prev, [activeDm.id]: nextMuted }));
+                        setDmActionNotice(
+                          nextMuted ? 'Notifications muted for this chat' : 'Notifications unmuted'
+                        );
+                      }}
+                      className="w-full px-3.5 py-2 text-left font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      {mutedDmIds[activeDm.id] ? (
+                        <Bell className="w-3.5 h-3.5 text-slate-500" />
+                      ) : (
+                        <BellOff className="w-3.5 h-3.5 text-slate-500" />
+                      )}
+                      <span>
+                        {mutedDmIds[activeDm.id] ? 'Unmute Notifications' : 'Mute Notifications'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmMenuOpen(false);
+                        handleExportDmChat();
+                      }}
+                      className="w-full px-3.5 py-2 text-left font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Export Chat Transcript</span>
+                    </button>
+
+                    <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmMenuOpen(false);
+                        setConfirmClearDm(true);
+                      }}
+                      className="w-full px-3.5 py-2 text-left font-medium text-amber-600 dark:text-amber-400 hover:bg-amber-50/70 dark:hover:bg-amber-950/30 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Clear Chat History</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmMenuOpen(false);
+                        const nextBlocked = !blockedDmIds[activeDm.id];
+                        setBlockedDmIds((prev) => ({ ...prev, [activeDm.id]: nextBlocked }));
+                        setDmActionNotice(
+                          nextBlocked
+                            ? `${activeDm.peerName} has been blocked`
+                            : `${activeDm.peerName} has been unblocked`
+                        );
+                      }}
+                      className="w-full px-3.5 py-2 text-left font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50/70 dark:hover:bg-rose-950/30 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                      <span>
+                        {blockedDmIds[activeDm.id]
+                          ? `Unblock ${activeDm.peerName.split(' ')[0]}`
+                          : `Block ${activeDm.peerName.split(' ')[0]}`}
+                      </span>
                     </button>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Live Voice/Video Call Strip */}
-            {activeCallMode && (
-              <div className="px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <Avatar
-                    name={activeDm.peerName}
-                    src={activeDm.peerAvatar}
-                    size="sm"
-                    shape="circle"
-                  />
-                  <div>
-                    <div className="text-xs font-bold">
-                      {activeCallMode === 'video' ? 'Encrypted Video Call' : 'Encrypted Voice Call'} with{' '}
-                      {activeDm.peerName}
-                    </div>
-                    <div className="text-[11px] text-emerald-400">
-                      Connected · Private peer-to-peer audio
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCallMuted((m) => !m)}
-                    className={`h-8 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                      callMuted ? 'bg-amber-500 text-slate-950' : 'bg-white/15 hover:bg-white/25'
-                    }`}
-                  >
-                    {callMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                    <span>{callMuted ? 'Muted' : 'Mute'}</span>
-                  </button>
-                  {activeCallMode === 'video' && (
-                    <button
-                      type="button"
-                      onClick={() => setCallVideoOff((v) => !v)}
-                      className={`h-8 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                        callVideoOff ? 'bg-amber-500 text-slate-950' : 'bg-white/15 hover:bg-white/25'
-                      }`}
-                    >
-                      {callVideoOff ? (
-                        <VideoOff className="w-3.5 h-3.5" />
-                      ) : (
-                        <Video className="w-3.5 h-3.5" />
-                      )}
-                      <span>{callVideoOff ? 'Camera Off' : 'Video'}</span>
-                    </button>
-                  )}
-                  <span className="h-8 px-2.5 rounded-full bg-white/10 text-xs inline-flex items-center gap-1 text-slate-200">
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Speaker</span>
+            {/* Minimized Live Call Strip (shown when user collapses the full Voice/Video call view) */}
+            {activeCallMode && callMinimized && (
+              <div className="px-4 py-2.5 bg-[#151A2D] text-white flex items-center justify-between gap-3 border-b border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setCallMinimized(false)}
+                  className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
+                >
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                  <span className="text-xs font-bold truncate group-hover:underline">
+                    {activeCallMode === 'video' ? 'Video Call' : 'Voice Call'} · {activeDm.peerName}
                   </span>
+                  <span className="text-[11px] text-slate-300 tabular-nums shrink-0">
+                    {String(Math.floor(callElapsedSeconds / 60)).padStart(2, '0')}:
+                    {String(callElapsedSeconds % 60).padStart(2, '0')} · Tap to return
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveCallMode(null);
+                    setCallMinimized(false);
+                  }}
+                  className="h-7 px-3 rounded-full bg-[#E11D48] hover:bg-[#BE123C] text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <PhoneOff className="w-3 h-3" />
+                  <span>End</span>
+                </button>
+              </div>
+            )}
+
+            {/* Inline Search in Conversation Bar */}
+            {dmSearchOpen && (
+              <div className="px-4 sm:px-5 py-2.5 bg-[#F8FAFC] dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                <Search className="w-4 h-4 text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  value={dmSearchQuery}
+                  onChange={(e) => setDmSearchQuery(e.target.value)}
+                  placeholder={`Search messages with ${activeDm.peerName.split(' ')[0]}...`}
+                  autoFocus
+                  className="flex-1 min-w-0 bg-transparent text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                />
+                {dmSearchQuery.trim() && (
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                    {
+                      activeDm.messages.filter((m) =>
+                        m.content.toLowerCase().includes(dmSearchQuery.trim().toLowerCase())
+                      ).length
+                    }{' '}
+                    found
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDmSearchQuery('');
+                    setDmSearchOpen(false);
+                  }}
+                  aria-label="Close conversation search"
+                  className="w-7 h-7 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Inline Clear Chat Confirmation Banner */}
+            {confirmClearDm && (
+              <div className="px-4 sm:px-5 py-2.5 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200/80 dark:border-amber-800/60 flex items-center justify-between gap-2 text-xs">
+                <span className="font-medium text-amber-900 dark:text-amber-200">
+                  Clear all messages in this chat?
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setActiveCallMode(null)}
-                    className="h-8 px-3 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    onClick={() => setConfirmClearDm(false)}
+                    className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer"
                   >
-                    <PhoneOff className="w-3.5 h-3.5" />
-                    <span>End</span>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClearDmMessages?.(activeDm.id);
+                      setConfirmClearDm(false);
+                      setDmActionNotice('Chat history cleared');
+                    }}
+                    className="px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer"
+                  >
+                    Clear
                   </button>
                 </div>
+              </div>
+            )}
+
+            {/* Subtle Action Feedback Toast Strip */}
+            {dmActionNotice && (
+              <div className="px-4 py-1.5 bg-[#F5F3FF] dark:bg-indigo-950/60 border-b border-[#633BF5]/15 text-[11.5px] font-semibold text-[#5B35F2] dark:text-[#A5B4FC] text-center">
+                {dmActionNotice}
               </div>
             )}
 
@@ -576,20 +902,41 @@ export function NestsView({
               </div>
 
               {/* Message Thread Items */}
-              {activeDm.messages.map((msg) => {
-                const isMe = msg.senderId === user.id;
-                const msgReactions = dmReactionsByMsg[msg.id] ?? [];
-                const toggleDmReaction = (emoji: string) => {
-                  setDmReactionsByMsg((prev) => {
-                    const existing = prev[msg.id] ?? [];
-                    const isSameEmoji = existing.some((r) => r.emoji === emoji);
-                    const next = isSameEmoji ? [] : [{ emoji, count: 1 }];
-                    return { ...prev, [msg.id]: next };
-                  });
-                };
+              {(() => {
+                const q = dmSearchQuery.trim().toLowerCase();
+                const visibleDmMessages = q
+                  ? activeDm.messages.filter((m) => m.content.toLowerCase().includes(q))
+                  : activeDm.messages;
 
-                return (
-                  <div key={msg.id} className="flex items-start gap-3">
+                if (visibleDmMessages.length === 0) {
+                  return (
+                    <div className="py-12 text-center space-y-1.5">
+                      <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                        {q ? 'No matching messages' : `Say hello to ${activeDm.peerName.split(' ')[0]}`}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {q
+                          ? `Try a different word or clear your search filter.`
+                          : `Messages you send here are private and start a fresh thread.`}
+                      </p>
+                    </div>
+                  );
+                }
+
+                return visibleDmMessages.map((msg) => {
+                  const isMe = msg.senderId === user.id;
+                  const msgReactions = dmReactionsByMsg[msg.id] ?? [];
+                  const toggleDmReaction = (emoji: string) => {
+                    setDmReactionsByMsg((prev) => {
+                      const existing = prev[msg.id] ?? [];
+                      const isSameEmoji = existing.some((r) => r.emoji === emoji);
+                      const next = isSameEmoji ? [] : [{ emoji, count: 1 }];
+                      return { ...prev, [msg.id]: next };
+                    });
+                  };
+
+                  return (
+                    <div key={msg.id} className="flex items-start gap-3">
                     <button
                       type="button"
                       onClick={() => onOpenUserProfile(isMe ? user.id : activeDm.peerId)}
@@ -675,7 +1022,8 @@ export function NestsView({
                     </div>
                   </div>
                 );
-              })}
+                });
+              })()}
 
               {/* Peer Drafting Bubble with Jumping 3-Dot Sequence */}
               {activeDmTyping && (
@@ -711,102 +1059,122 @@ export function NestsView({
               )}
             </div>
 
-            {/* Bottom Quick-Reply Strip + Message Composer (exact icons from screenshot) */}
-            <div className="px-4 sm:px-5 pt-2.5 pb-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
-              {/* Quick Reply Suggestion Pills (auto-send on click) */}
-              <div
-                aria-label="Quick replies"
-                className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
-              >
-                {[
-                  `Hi ${activeDm.peerName.split(' ')[0]}, great to connect!`,
-                  'Sounds good!',
-                  'Happy to chat more about that!',
-                ].map((quickText) => (
-                  <button
-                    key={quickText}
-                    type="button"
-                    onClick={() => {
-                      onSendDm(activeDm.id, quickText);
-                      setDmDraft('');
-                      setDmEmojiTrayOpen(false);
-                    }}
-                    className="px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-700 hover:border-[#633BF5]/60 hover:bg-[#F8F7FF] dark:hover:bg-indigo-950/40 text-[12px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 shadow-2xs transition-colors cursor-pointer"
-                  >
-                    {quickText}
-                  </button>
-                ))}
+            {/* Bottom Quick-Reply Strip + Message Composer (or Blocked Notice) */}
+            {blockedDmIds[activeDm.id] ? (
+              <div className="px-4 sm:px-5 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  You blocked {activeDm.peerName}. Unblock to send messages or start a call.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBlockedDmIds((prev) => ({ ...prev, [activeDm.id]: false }));
+                    setDmActionNotice(`${activeDm.peerName} has been unblocked`);
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-[#633BF5] hover:bg-[#522CE2] text-white text-xs font-bold shrink-0 cursor-pointer"
+                >
+                  Unblock
+                </button>
               </div>
-
-              {dmEmojiTrayOpen && (
-                <div className="flex items-center gap-1.5 px-2">
-                  {QUICK_EMOJIS.map((em) => (
+            ) : (
+              <div className="px-4 sm:px-5 pt-2.5 pb-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
+                {/* Quick Reply Suggestion Pills (auto-send on click) */}
+                <div
+                  aria-label="Quick replies"
+                  className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
+                >
+                  {[
+                    `Hi ${activeDm.peerName.split(' ')[0]}, great to connect!`,
+                    'Sounds good!',
+                    'Happy to chat more about that!',
+                  ].map((quickText) => (
                     <button
-                      key={em}
+                      key={quickText}
                       type="button"
-                      onClick={() => setDmDraft((prev) => `${prev}${prev ? ' ' : ''}${em}`)}
-                      className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 flex items-center justify-center text-sm cursor-pointer"
+                      onClick={() => {
+                        onSendDm(activeDm.id, quickText);
+                        setDmDraft('');
+                        setDmEmojiTrayOpen(false);
+                      }}
+                      className="px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-700 hover:border-[#633BF5]/60 hover:bg-[#F8F7FF] dark:hover:bg-indigo-950/40 text-[12px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 shadow-2xs transition-colors cursor-pointer"
                     >
-                      {em}
+                      {quickText}
                     </button>
                   ))}
                 </div>
-              )}
 
-              <form onSubmit={handleSendDmSubmit} className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDmDraft((prev) =>
-                      prev ? prev : `Hey ${activeDm.peerName.split(' ')[0]}, sharing a quick update: `
-                    )
-                  }
-                  aria-label="Insert quick attachment note"
-                  className="w-10 h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
+                {dmEmojiTrayOpen && (
+                  <div className="flex items-center gap-1.5 px-2">
+                    {QUICK_EMOJIS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => setDmDraft((prev) => `${prev}${prev ? ' ' : ''}${em}`)}
+                        className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950 flex items-center justify-center text-sm cursor-pointer"
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
-                <div className="flex-1 flex items-center h-11 pl-4 pr-2 rounded-full bg-[#F8FAFC] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus-within:border-[#633BF5] focus-within:ring-2 focus-within:ring-[#633BF5]/15 transition-all">
-                  <input
-                    type="text"
-                    value={dmDraft}
-                    onChange={(e) => setDmDraft(e.target.value)}
-                    placeholder={`Message ${activeDm.peerName}...`}
-                    className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setDmEmojiTrayOpen((o) => !o)}
-                    aria-label="Toggle emoji tray"
-                    className="w-8 h-8 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
-                  >
-                    <Smile className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {dmDraft.trim() ? (
-                  <button
-                    type="submit"
-                    aria-label="Send direct message"
-                    className="w-10 h-10 rounded-full bg-[#633BF5] hover:bg-[#522CE2] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                ) : (
+                <form onSubmit={handleSendDmSubmit} className="flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() =>
-                      setDmDraft(`Hey ${activeDm.peerName.split(' ')[0]}! Are you free for a quick catch-up this week?`)
+                      setDmDraft((prev) =>
+                        prev ? prev : `Hey ${activeDm.peerName.split(' ')[0]}, sharing a quick update: `
+                      )
                     }
-                    aria-label="Quick voice note prompt"
-                    className="w-10 h-10 rounded-full bg-[#F1F5F9] dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    aria-label="Insert quick attachment note"
+                    className="w-10 h-10 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                   >
-                    <Mic className="w-4 h-4" />
+                    <Plus className="w-4 h-4" />
                   </button>
-                )}
-              </form>
-            </div>
+
+                  <div className="flex-1 flex items-center h-11 pl-4 pr-2 rounded-full bg-[#F8FAFC] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus-within:border-[#633BF5] focus-within:ring-2 focus-within:ring-[#633BF5]/15 transition-all">
+                    <input
+                      type="text"
+                      value={dmDraft}
+                      onChange={(e) => setDmDraft(e.target.value)}
+                      placeholder={`Message ${activeDm.peerName}...`}
+                      className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setDmEmojiTrayOpen((o) => !o)}
+                      aria-label="Toggle emoji tray"
+                      className="w-8 h-8 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <Smile className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {dmDraft.trim() ? (
+                    <button
+                      type="submit"
+                      aria-label="Send direct message"
+                      className="w-10 h-10 rounded-full bg-[#633BF5] hover:bg-[#522CE2] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDmDraft(
+                          `Hey ${activeDm.peerName.split(' ')[0]}! Are you free for a quick catch-up this week?`
+                        )
+                      }
+                      aria-label="Quick voice note prompt"
+                      className="w-10 h-10 rounded-full bg-[#F1F5F9] dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    >
+                      <Mic className="w-4 h-4" />
+                    </button>
+                  )}
+                </form>
+              </div>
+            )}
           </div>
         ) : (
           /* NEST WORKSPACE: HEADER + CHAT MODE OR MEMBERS MODE */
@@ -860,7 +1228,7 @@ export function NestsView({
                     onClick={() => setActiveTab('chat')}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                       activeTab === 'chat'
-                        ? 'bg-white dark:bg-slate-900 text-[#5B43F6] dark:text-[#818CF8] shadow-xs'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -871,7 +1239,7 @@ export function NestsView({
                     onClick={() => setActiveTab('members')}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                       activeTab === 'members'
-                        ? 'bg-white dark:bg-slate-900 text-[#5B43F6] dark:text-[#818CF8] shadow-xs'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -895,7 +1263,7 @@ export function NestsView({
                     type="button"
                     onClick={() => setNestMenuOpen((o) => !o)}
                     aria-label="Nest options"
-                    className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
+                    className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
                   >
                     <MoreVertical className="w-4 h-4" />
                   </button>
@@ -962,9 +1330,9 @@ export function NestsView({
             {activeTab === 'chat' ? (
               /* NEST CHAT STREAM */
               <>
-                {/* Top Channel Bar: Frequency-Sorted with Crisp Active Underline */}
+                {/* Top Channel Bar: Time-Frequency Sorted with Crisp Grey Active Underline */}
                 <div className="px-4 sm:px-5 pt-2.5 pb-1 border-b border-slate-100 dark:border-slate-800 flex items-center bg-white dark:bg-slate-900">
-                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1.5">
+                  <div className="flex items-center gap-3 overflow-x-auto no-scrollbar">
                     {orderedChannels.map((ch) => {
                       const isSelected = ch.id === activeChannel.id;
                       return (
@@ -972,10 +1340,10 @@ export function NestsView({
                           <button
                             type="button"
                             onClick={() => handleChannelTabClick(ch.id)}
-                            className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 rounded-full text-xs whitespace-nowrap transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-[#F1F5F9] dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
-                                : 'bg-[#F8FAFC] dark:bg-slate-950 text-slate-600 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-white'
+                                ? 'bg-[#F1F5F9]/80 dark:bg-slate-800 text-slate-900 dark:text-white font-bold'
+                                : 'text-slate-600 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/50'
                             }`}
                           >
                             <span>#{ch.name}</span>
@@ -988,7 +1356,7 @@ export function NestsView({
                           {isSelected && (
                             <span
                               aria-hidden="true"
-                              className="absolute left-2.5 right-2.5 bottom-0 h-[2px] rounded-full bg-slate-400 dark:bg-slate-500"
+                              className="absolute left-1.5 right-1.5 bottom-0 h-[2px] rounded-full bg-slate-400 dark:bg-slate-500"
                             />
                           )}
                         </div>
@@ -1045,7 +1413,7 @@ export function NestsView({
                               </span>
                             </div>
 
-                            <div className="inline-block max-w-[440px] px-4 py-3 rounded-2xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 text-[13.5px] text-slate-800 dark:text-slate-100 leading-relaxed">
+                            <div className="inline-block max-w-[440px] px-4 py-3 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/85 dark:border-slate-700/70 shadow-[0_1px_3px_rgba(15,23,42,0.03)] text-[13.5px] text-slate-800 dark:text-slate-100 leading-relaxed">
                               {msg.content}
                             </div>
 
@@ -1143,21 +1511,23 @@ export function NestsView({
 
                 {/* AI Icebreaker Pill Strip Positioned Directly Above the Message Bar */}
                 <div className="px-4 sm:px-5 pt-2.5 pb-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5">
-                  <div
-                    aria-label="Conversation icebreakers"
-                    className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
-                  >
-                    {channelIcebreakers.map((promptText, idx) => (
-                      <button
-                        key={`${activeChannel.id}_ib_${idx}`}
-                        type="button"
-                        onClick={() => handleUseIcebreakerPill(promptText)}
-                        className="px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-700 hover:border-[#5B43F6]/60 hover:bg-[#F8F7FF] dark:hover:bg-indigo-950/40 text-[12px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 shadow-2xs transition-colors cursor-pointer"
-                      >
-                        {promptText}
-                      </button>
-                    ))}
-                  </div>
+                  {showChannelIcebreakers && (
+                    <div
+                      aria-label="Conversation icebreakers"
+                      className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
+                    >
+                      {channelIcebreakers.map((promptText, idx) => (
+                        <button
+                          key={`${activeChannel.id}_ib_${idx}`}
+                          type="button"
+                          onClick={() => handleUseIcebreakerPill(promptText)}
+                          className="px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-700 hover:border-[#5B43F6]/60 hover:bg-[#F8F7FF] dark:hover:bg-indigo-950/40 text-[12px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 shadow-2xs transition-colors cursor-pointer"
+                        >
+                          {promptText}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   {composerEmojiOpen && (
                     <div className="flex items-center gap-1.5 px-2">
@@ -1260,7 +1630,7 @@ export function NestsView({
                     onClick={() => setMemberPromptOpen(true)}
                     title="Open AI people prompt"
                     aria-label="Open AI people prompt"
-                    className="w-8 h-8 rounded-xl bg-[#F2EEFF] dark:bg-indigo-950/80 hover:bg-[#E7E0FF] dark:hover:bg-indigo-900 text-[#6B33FA] dark:text-[#A5B4FC] flex items-center justify-center absolute right-1.5 transition-colors cursor-pointer"
+                    className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center absolute right-3 transition-colors cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4" />
                   </button>
@@ -1271,7 +1641,6 @@ export function NestsView({
                     { id: 'all' as const, label: `All (${activeNest.members.length})` },
                     { id: 'online' as const, label: `Online (${onlineMembersCount})` },
                     { id: 'verified' as const, label: 'Verified' },
-                    { id: 'open_to_follow' as const, label: 'Open to Follow' },
                   ].map((pill) => {
                     const active = memberFilter === pill.id;
                     return (
@@ -1556,6 +1925,210 @@ export function NestsView({
               Done
             </button>
           </div>
+        </div>
+      )}
+
+      {/* FULL VOICE / VIDEO CALL INTERFACE (Matches Attached Call Mockups) */}
+      {activeCallMode && !callMinimized && activeDm && (
+        <DmCallModal
+          mode={activeCallMode}
+          peerName={activeDm.peerName}
+          peerRole={activeDm.peerRole}
+          peerAvatar={activeDm.peerAvatar}
+          userName={user.name}
+          userAvatar={user.avatar}
+          elapsedSeconds={callElapsedSeconds}
+          muted={callMuted}
+          onToggleMute={() => setCallMuted((m) => !m)}
+          onSwitchMode={(nextMode) => setActiveCallMode(nextMode)}
+          onMinimize={() => setCallMinimized(true)}
+          onEndCall={() => {
+            setActiveCallMode(null);
+            setCallMinimized(false);
+            setCallMuted(false);
+          }}
+        />
+      )}
+
+      {/* SHARED MEDIA & LINKS MODAL */}
+      {dmSharedMediaOpen && activeDm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Shared Media and Links"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
+          onClick={() => setDmSharedMediaOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-xl view-enter"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                  <ImageIcon className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Shared Media &amp; Links
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Highlights from your chat with {activeDm.peerName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDmSharedMediaOpen(false)}
+                className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {activeDm.messages.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">
+                  No shared notes or links yet.
+                </p>
+              ) : (
+                activeDm.messages.slice(-5).map((m) => (
+                  <div
+                    key={m.id}
+                    className="p-3 rounded-2xl bg-[#F8FAFC] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 space-y-1"
+                  >
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        {m.senderName}
+                      </span>
+                      <span>{m.timestamp}</span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                      {m.content}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDmSharedMediaOpen(false)}
+              className="w-full h-10 rounded-xl bg-[#5B43F6] hover:bg-[#4A32E5] text-white text-xs font-bold cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* SCHEDULE CALL OR MEETUP MODAL */}
+      {dmScheduleOpen && activeDm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Schedule Call or Meetup"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]"
+          onClick={() => setDmScheduleOpen(false)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const cleanTitle = scheduleTitle.trim() || 'Quick Catch-Up';
+              const cleanSlot = scheduleSlot.trim() || 'Tomorrow · 4:00 PM';
+              onSendDm(
+                activeDm.id,
+                `Scheduled invite: "${cleanTitle}" (${cleanSlot}). Let me know if that time works for you!`
+              );
+              setDmScheduleOpen(false);
+              setDmActionNotice('Invite sent in conversation');
+            }}
+            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 space-y-4 shadow-xl view-enter"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <Calendar className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Schedule with {activeDm.peerName.split(' ')[0]}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Drop a quick call or coffee invite right in chat
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDmScheduleOpen(false)}
+                className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Topic
+                </label>
+                <input
+                  type="text"
+                  value={scheduleTitle}
+                  onChange={(e) => setScheduleTitle(e.target.value)}
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#633BF5]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Suggested Time
+                </label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {['Tomorrow · 4:00 PM', 'Thursday · 11:00 AM', 'Saturday · 10:30 AM'].map(
+                    (preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setScheduleSlot(preset)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                          scheduleSlot === preset
+                            ? 'bg-[#EFEAFF] border-[#633BF5]/40 text-[#5B35F2]'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    )
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={scheduleSlot}
+                  onChange={(e) => setScheduleSlot(e.target.value)}
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#633BF5]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDmScheduleOpen(false)}
+                className="flex-1 h-10 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 h-10 rounded-xl bg-[#5B43F6] hover:bg-[#4A32E5] text-white text-xs font-bold cursor-pointer"
+              >
+                Send Invite
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </>

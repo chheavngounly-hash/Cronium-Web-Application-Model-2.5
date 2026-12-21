@@ -1,8 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowRight,
+  BookOpen,
   Check,
   ChevronRight,
   Clock,
+  Compass,
+  History,
   Home,
   SlidersHorizontal,
   Sparkles,
@@ -17,7 +21,7 @@ interface RightDiscoverySidebarProps {
   onTuneMatches: () => void;
   onOpenEvents: (eventId?: string) => void;
   onOpenUserProfile: (profileIdOrName: string) => void;
-  onOpenHome: () => void;
+  onOpenHome: (target?: 'matchmaker' | 'history' | 'starter' | 'all') => void;
   className?: string;
 }
 
@@ -42,16 +46,6 @@ const UPCOMING_EVENTS: SidebarEventItem[] = [
     baseAttending: 47,
     defaultGoing: true,
     attendeeIds: ['u_sooyeon', 'u_henrik', 'u_tobias'],
-  },
-  {
-    id: 'side_evt_2',
-    month: 'DEC',
-    day: '22',
-    title: 'Friendly Walking Robots & Maker Workshop',
-    time: '11:00 AM CET',
-    baseAttending: 32,
-    defaultGoing: false,
-    attendeeIds: ['u_marisol', 'u_kwame', 'u_rohan'],
   },
 ];
 
@@ -102,7 +96,7 @@ export function RightDiscoverySidebar({
       <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-[24px] p-4 shadow-[0_6px_24px_rgba(15,23,42,0.04)] dark:shadow-none space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <Sparkles className="w-4 h-4 text-[#633BF5] dark:text-[#A5B4FC] shrink-0" />
+            <Sparkles className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
             <h2 className="text-[14px] font-bold tracking-tight text-slate-900 dark:text-white truncate">
               AI-Matched Nests
             </h2>
@@ -110,7 +104,7 @@ export function RightDiscoverySidebar({
           <button
             type="button"
             onClick={onTuneMatches}
-            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#633BF5] dark:text-[#A5B4FC] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
             <span>Tune</span>
@@ -131,7 +125,7 @@ export function RightDiscoverySidebar({
             return (
               <div
                 key={nest.id}
-                className="-mx-1.5 px-2.5 py-2 rounded-2xl hover:bg-slate-50/90 dark:hover:bg-slate-800/40 flex items-center justify-between gap-2.5 transition-colors"
+                className="-mx-1.5 px-2 py-1.5 rounded-2xl hover:bg-slate-50/90 dark:hover:bg-slate-800/40 flex items-center justify-between gap-2.5 transition-colors"
               >
                 <button
                   type="button"
@@ -158,7 +152,7 @@ export function RightDiscoverySidebar({
                       {nest.name}
                     </div>
                     <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">
-                      {nest.matchPercent}% match · {formatMembersCompact(nest.totalMembers)} members
+                      {formatMembersCompact(nest.totalMembers)} members
                     </div>
                   </div>
                 </button>
@@ -168,7 +162,7 @@ export function RightDiscoverySidebar({
                   onClick={() => onToggleJoinNest(nest.id)}
                   className={`h-8 px-4 rounded-full text-[12px] font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     nest.joined
-                      ? 'bg-[#EFF3F8] hover:bg-[#E2E8F0] dark:bg-slate-800 dark:hover:bg-slate-700 text-[#334155] dark:text-slate-200'
+                      ? 'bg-[#EFEAFF] hover:bg-[#E4DCFF] dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-[#5B35F2] dark:text-[#A5B4FC]'
                       : 'bg-gradient-to-r from-[#7348F8] to-[#5B35F2] hover:brightness-105 text-white shadow-[0_4px_12px_rgba(99,59,245,0.26)] active:scale-[0.98]'
                   }`}
                 >
@@ -189,7 +183,7 @@ export function RightDiscoverySidebar({
           <button
             type="button"
             onClick={() => onOpenEvents()}
-            className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-[#633BF5] dark:text-[#A5B4FC] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>See all</span>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -247,10 +241,10 @@ export function RightDiscoverySidebar({
                     <button
                       type="button"
                       onClick={() => toggleRsvp(evt.id)}
-                      className={`h-8 px-3.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.97] cursor-pointer ${
+                      className={`min-h-[32px] px-3.5 py-1.5 rounded-full text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all active:scale-[0.97] cursor-pointer ${
                         isGoing
                           ? 'bg-[#EFF3F8] hover:bg-[#E2E8F0] dark:bg-slate-800 dark:hover:bg-slate-700 text-[#334155] dark:text-slate-200'
-                          : 'bg-gradient-to-r from-[#7348F8] to-[#5B35F2] hover:brightness-105 text-white shadow-[0_4px_12px_rgba(99,59,245,0.26)]'
+                          : 'bg-gradient-to-r from-[#7348F8] to-[#5B35F2] hover:brightness-105 text-white font-semibold shadow-[0_4px_12px_rgba(99,59,245,0.26)]'
                       }`}
                     >
                       {isGoing && (
@@ -299,28 +293,81 @@ export function RightDiscoverySidebar({
         </div>
       </section>
 
-      {/* White Home Card Trigger with Purple Home Icon */}
-      <button
-        type="button"
-        onClick={onOpenHome}
-        className="group w-full px-4 py-3.5 rounded-[24px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-[#6B33FA]/35 shadow-[0_6px_24px_rgba(15,23,42,0.04)] dark:shadow-none flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] cursor-pointer"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Card 3: White Home Card — clean borderless items inside with no inner layouts/boxes */}
+      <section className="w-full p-4 rounded-[24px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.04)] dark:shadow-none">
+        <button
+          type="button"
+          onClick={() => onOpenHome('matchmaker')}
+          className="group w-full flex items-center gap-3 pb-3 text-left cursor-pointer"
+        >
           <Home
-            className="w-5 h-5 text-[#6B33FA] dark:text-[#A5B4FC] shrink-0 transition-transform group-hover:scale-105"
+            className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0 transition-transform group-hover:scale-105"
             strokeWidth={2.2}
           />
           <div className="min-w-0">
-            <div className="text-[13.5px] font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate leading-tight">
+            <div className="text-[14px] font-bold tracking-tight text-slate-900 dark:text-slate-100 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] truncate leading-tight transition-colors">
               Home
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              Personalize matches &amp; starter Nests
+            <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              Personalize Matches
             </div>
           </div>
+        </button>
+
+        <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+          <button
+            type="button"
+            onClick={() => onOpenHome('history')}
+            className="group w-full py-2.5 px-1 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2.5 min-w-0">
+              <History className="w-4 h-4 text-slate-600 dark:text-slate-300 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] shrink-0 transition-colors" />
+              <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] truncate transition-colors">
+                History
+              </span>
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] group-hover:translate-x-0.5 transition-all shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenHome('starter')}
+            className="group w-full py-2.5 px-1 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2.5 min-w-0">
+              <BookOpen className="w-4 h-4 text-slate-600 dark:text-slate-300 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] shrink-0 transition-colors" />
+              <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] truncate transition-colors">
+                Starter Guide
+              </span>
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] group-hover:translate-x-0.5 transition-all shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenHome('all')}
+            className="group w-full py-2.5 px-1 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2.5 min-w-0">
+              <Compass className="w-4 h-4 text-slate-600 dark:text-slate-300 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] shrink-0 transition-colors" />
+              <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] truncate transition-colors">
+                Discover Hub
+              </span>
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] group-hover:translate-x-0.5 transition-all shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenHome('all')}
+            className="group w-full pt-3 pb-0.5 flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-slate-600 dark:text-slate-300 hover:text-[#6B33FA] dark:hover:text-[#A5B4FC] transition-colors cursor-pointer"
+          >
+            <span>View all</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          </button>
         </div>
-        <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#6B33FA] dark:group-hover:text-[#A5B4FC] group-hover:translate-x-0.5 transition-all shrink-0" />
-      </button>
+      </section>
     </aside>
   );
 }
+

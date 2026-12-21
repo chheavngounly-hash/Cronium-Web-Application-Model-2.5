@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CURRENT_USER,
   INITIAL_CHANNEL_MESSAGES,
@@ -39,11 +39,7 @@ import { RightDiscoverySidebar } from './components/RightDiscoverySidebar';
 import { RustAgentPanel } from './components/RustAgentPanel';
 import { SeedsView } from './components/SeedsView';
 import { Sidebar } from './components/Sidebar';
-import {
-  DEFAULT_TOP_NAV_ORDER,
-  TopNavbar,
-  type TopNavSectionId,
-} from './components/TopNavbar';
+import { TopNavbar } from './components/TopNavbar';
 
 function formatNowTime(): string {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -309,101 +305,8 @@ function generateFastRustFallbackReply(
   return `Got it, ${first}! I'm tuned to your ${joined.length} joined Nests and recent Seeds activity. Want me to match a new community around "${text.slice(0, 60)}", draft a warm icebreaker for your active channel, or summarize what's new today?`;
 }
 
-const SECTION_USAGE_STORAGE_KEY = 'cronium_section_time_usage_v1';
-
-function createEmptySectionUsage(): Record<TopNavSectionId, number> {
-  return {
-    nests: 0,
-    seeds: 0,
-    rust: 0,
-    notifications: 0,
-    profile: 0,
-  };
-}
-
-function loadSectionUsage(): Record<TopNavSectionId, number> {
-  const empty = createEmptySectionUsage();
-  if (typeof window === 'undefined') return empty;
-  try {
-    const raw = window.localStorage.getItem(SECTION_USAGE_STORAGE_KEY);
-    if (!raw) return empty;
-    const parsed = JSON.parse(raw) as Partial<Record<TopNavSectionId, unknown>>;
-    return {
-      nests: typeof parsed.nests === 'number' && parsed.nests >= 0 ? parsed.nests : 0,
-      seeds: typeof parsed.seeds === 'number' && parsed.seeds >= 0 ? parsed.seeds : 0,
-      rust: typeof parsed.rust === 'number' && parsed.rust >= 0 ? parsed.rust : 0,
-      notifications:
-        typeof parsed.notifications === 'number' && parsed.notifications >= 0
-          ? parsed.notifications
-          : 0,
-      profile: typeof parsed.profile === 'number' && parsed.profile >= 0 ? parsed.profile : 0,
-    };
-  } catch {
-    return empty;
-  }
-}
-
 export default function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('nests');
-  const [sectionUsageMs, setSectionUsageMs] = useState<Record<TopNavSectionId, number>>(() =>
-    loadSectionUsage()
-  );
-  const sectionEnteredAtRef = useRef<number>(Date.now());
-  const activeTopSectionRef = useRef<TopNavSectionId | null>('nests');
-
-  const flushActiveSectionTime = useCallback(() => {
-    const now = Date.now();
-    const current = activeTopSectionRef.current;
-    const elapsed = Math.max(0, now - sectionEnteredAtRef.current);
-    sectionEnteredAtRef.current = now;
-    if (!current || elapsed <= 0) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
-    setSectionUsageMs((prev) => ({
-      ...prev,
-      [current]: (prev[current] ?? 0) + elapsed,
-    }));
-  }, []);
-
-  useEffect(() => {
-    flushActiveSectionTime();
-    activeTopSectionRef.current = activeSection === 'home' ? null : activeSection;
-    sectionEnteredAtRef.current = Date.now();
-  }, [activeSection, flushActiveSectionTime]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      flushActiveSectionTime();
-    }, 1000);
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        flushActiveSectionTime();
-      } else {
-        sectionEnteredAtRef.current = Date.now();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
-  }, [flushActiveSectionTime]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(SECTION_USAGE_STORAGE_KEY, JSON.stringify(sectionUsageMs));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [sectionUsageMs]);
-
-  const orderedTopSections = useMemo<TopNavSectionId[]>(() => {
-    return [...DEFAULT_TOP_NAV_ORDER].sort((a, b) => {
-      const diff = (sectionUsageMs[b] ?? 0) - (sectionUsageMs[a] ?? 0);
-      if (diff !== 0) return diff;
-      return DEFAULT_TOP_NAV_ORDER.indexOf(a) - DEFAULT_TOP_NAV_ORDER.indexOf(b);
-    });
-  }, [sectionUsageMs]);
 
   const [homePrompts, setHomePrompts] = useState<HomeOnboardingPrompts>({
     rightNow: '',
@@ -475,6 +378,7 @@ export default function App() {
   const [rustMessages, setRustMessages] =
     useState<RustChatMessage[]>(INITIAL_RUST_MESSAGES);
   const [rustMode, setRustMode] = useState<RustMode>('general');
+  const [rustHistoryOpen, setRustHistoryOpen] = useState(false);
   const [rustStreaming, setRustStreaming] = useState(false);
   const rustAbortRef = useRef<AbortController | null>(null);
 
@@ -582,19 +486,12 @@ export default function App() {
 
   const handleSelectSection = useCallback(
     (section: NavSection) => {
-      flushActiveSectionTime();
-      if (section !== 'home') {
-        setSectionUsageMs((prev) => ({
-          ...prev,
-          [section]: (prev[section] ?? 0) + 1000,
-        }));
-      }
       if (section === 'profile') {
         setViewedProfileId(user.id);
       }
       setActiveSection(section);
     },
-    [flushActiveSectionTime, user.id]
+    [user.id]
   );
 
   const handleUpdateProfile = useCallback((patch: Partial<UserProfile>) => {
@@ -676,10 +573,8 @@ export default function App() {
   const handleResetWorkspace = useCallback(() => {
     setUser(CURRENT_USER);
     setDarkMode(false);
-    setSectionUsageMs(createEmptySectionUsage());
-    sectionEnteredAtRef.current = Date.now();
     if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(SECTION_USAGE_STORAGE_KEY);
+      window.localStorage.removeItem('cronium_channel_time_usage_v1');
     }
     setNotifications((prev) => [
       {
@@ -1319,6 +1214,21 @@ export default function App() {
     []
   );
 
+  const handleClearDmMessages = useCallback((threadId: string) => {
+    setDirectMessages((prev) =>
+      prev.map((dm) =>
+        dm.id === threadId
+          ? {
+              ...dm,
+              messages: [],
+              unreadCount: 0,
+              lastTimestamp: 'Cleared',
+            }
+          : dm
+      )
+    );
+  }, []);
+
   const handleSendDm = useCallback(
     (threadId: string, content: string) => {
       const now = formatNowTime();
@@ -1939,7 +1849,6 @@ export default function App() {
       {/* LinkedIn-Style Top Feature Navigation Bar */}
       <TopNavbar
         activeSection={activeSection}
-        sectionOrder={orderedTopSections}
         onSelectSection={handleSelectSection}
         unreadNotificationsCount={unreadNotificationsCount}
         searchQuery={searchQuery}
@@ -2075,6 +1984,7 @@ export default function App() {
                   setSelectedEventId(null);
                 }}
                 onSendDm={handleSendDm}
+                onClearDmMessages={handleClearDmMessages}
                 onStartDmWithPeer={handleStartDmWithPeer}
                 onToggleJoinNest={handleToggleJoinNest}
                 onToggleFollowAuthor={handleToggleFollowAuthor}
@@ -2092,10 +2002,21 @@ export default function App() {
                 nests={nests}
                 onToggleJoinNest={handleToggleJoinNest}
                 onOpenNest={(nestId) => handleOpenNest(nestId)}
-                onTuneMatches={handleOpenRustMatcher}
+                onTuneMatches={() => setActiveSection('home')}
                 onOpenEvents={handleToggleEventsFromSidebar}
                 onOpenUserProfile={handleOpenUserProfile}
-                onOpenHome={() => setActiveSection('home')}
+                onOpenHome={(target) => {
+                  if (target === 'history') {
+                    setRustMode('general');
+                    setRustHistoryOpen(true);
+                    setActiveSection('rust');
+                    return;
+                  }
+                  if (target === 'starter') {
+                    setHasCompletedHomeOnboarding(false);
+                  }
+                  setActiveSection('home');
+                }}
               />
             </div>
           )}
@@ -2116,6 +2037,12 @@ export default function App() {
                 onJoinNest={handleToggleJoinNest}
                 onOpenNest={handleOpenNest}
                 onPostIcebreakerToNest={handlePostIcebreakerToNest}
+                historyOpen={rustHistoryOpen}
+                onHistoryOpenChange={setRustHistoryOpen}
+                onOpenHomeMatcher={() => {
+                  setHasCompletedHomeOnboarding(false);
+                  setActiveSection('home');
+                }}
                 onBack={() => setActiveSection('nests')}
               />
             </div>

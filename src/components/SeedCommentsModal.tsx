@@ -531,8 +531,8 @@ export function SeedCommentsModal({
                           {thread.authorName}
                         </button>
                         {thread.isCreator && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3EFFF] dark:bg-indigo-950/80 text-[#6B33FA] dark:text-[#A5B4FC] text-[10.5px] font-bold">
-                            <Sparkles className="w-2.5 h-2.5" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-[10.5px] font-bold">
+                            <Sparkles className="w-2.5 h-2.5 text-slate-900 dark:text-slate-100" />
                             <span>Creator</span>
                           </span>
                         )}
@@ -720,8 +720,8 @@ export function SeedCommentsModal({
                                         {reply.authorName}
                                       </button>
                                       {reply.isCreator && (
-                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white dark:bg-indigo-950/90 border border-[#6B33FA]/20 text-[#6B33FA] dark:text-[#A5B4FC] text-[10.5px] font-bold">
-                                          <Sparkles className="w-2.5 h-2.5" />
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-[10.5px] font-bold">
+                                          <Sparkles className="w-2.5 h-2.5 text-slate-900 dark:text-slate-100" />
                                           <span>Creator</span>
                                         </span>
                                       )}

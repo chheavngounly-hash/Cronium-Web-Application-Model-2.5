@@ -300,7 +300,11 @@ export function SeedCard({
                 type="button"
                 onClick={() => setMoreMenuOpen((o) => !o)}
                 aria-label="More post options"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                  moreMenuOpen
+                    ? 'bg-[#EFF3F8] dark:bg-slate-800 text-slate-800 dark:text-white'
+                    : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800'
+                }`}
               >
                 <MoreHorizontal className="w-[18px] h-[18px]" />
               </button>

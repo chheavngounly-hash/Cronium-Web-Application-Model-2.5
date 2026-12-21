@@ -6,21 +6,25 @@ import {
   Calendar,
   Check,
   ChevronRight,
-  Clock,
   Compass,
   Copy,
-  Info,
+  History,
   Lightbulb,
   Loader2,
   Menu,
+  MessageSquare,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Paperclip,
   Plus,
+  Puzzle,
   RefreshCw,
   RotateCcw,
   Send,
   Sparkles,
   Square,
+  SquarePen,
   Trash2,
   Users,
   X,
@@ -49,6 +53,9 @@ interface RustAgentPanelProps {
   onJoinNest: (nestId: string) => void;
   onOpenNest: (nestId: string, channelName?: string) => void;
   onPostIcebreakerToNest?: (nestId: string, channelName: string, content: string) => void;
+  historyOpen?: boolean;
+  onHistoryOpenChange?: (open: boolean) => void;
+  onOpenHomeMatcher?: () => void;
   onBack?: () => void;
   onExpandFull?: () => void;
 }
@@ -82,24 +89,6 @@ const TRY_ASKING_CARDS = [
     text: 'What are some new Nests?',
   },
 ] as const;
-
-const ICEBREAKER_TEMPLATES: Record<'warm' | 'local' | 'showcase', string[]> = {
-  warm: [
-    'Hey everyone! Quick warm-up from Rust AI: What is one small everyday tool, habit, or shortcut that saved you time this week?',
-    'Welcome in! Friendly AI icebreaker: What is something new you learned recently that made you smile or sparked a fresh idea?',
-    'Mid-week check-in from Rust AI: If you could pair up with someone in this Nest for a relaxed 30-minute brainstorm, what topic would you pick?',
-  ],
-  local: [
-    'Hey neighbors! Quick local icebreaker from Rust AI: Any favorite quiet café, park trail, or coworking spot in your city you’d recommend for a weekend meetup?',
-    'Weekend check-in from Rust AI: Anyone nearby up for a casual Saturday coffee chat or a 30-minute walk-and-talk this week?',
-    'Local hello from Rust AI: What’s one neighborhood hangout or community event you’re looking forward to this month?',
-  ],
-  showcase: [
-    'Show & Tell icebreaker from Rust AI: Drop a quick snapshot or one-sentence update on a fun project or creative sketch you’re tinkering with right now!',
-    'Community spotlight from Rust AI: Share one helpful resource, guide, or article that beginners in this Nest would genuinely love.',
-    'Friday wins from Rust AI: Big or small, what’s one milestone you’re proud of wrapping up this week?',
-  ],
-};
 
 const STEP1_TOPIC_CHIPS = [
   'AI & Everyday Tools',
@@ -379,7 +368,9 @@ export function RustAgentPanel({
   nests,
   onJoinNest,
   onOpenNest,
-  onPostIcebreakerToNest,
+  historyOpen: historyOpenProp,
+  onHistoryOpenChange,
+  onOpenHomeMatcher,
   onBack,
   onExpandFull,
 }: RustAgentPanelProps) {
@@ -387,29 +378,34 @@ export function RustAgentPanel({
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [attachedFileName, setAttachedFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const rustPaneRef = useRef<HTMLDivElement>(null);
 
-  // Header Menus, History Drawer & Plugins
-  const [historyOpen, setHistoryOpen] = useState(false);
+  // Resizable Grey History Sidebar, Menus & Plugins
+  const [internalHistoryOpen, setInternalHistoryOpen] = useState(false);
+  const historyOpen = historyOpenProp ?? internalHistoryOpen;
+  const setHistoryOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved = typeof next === 'function' ? next(historyOpen) : next;
+    if (onHistoryOpenChange) {
+      onHistoryOpenChange(resolved);
+    } else {
+      setInternalHistoryOpen(resolved);
+    }
+  };
+  const [historyShrunk, setHistoryShrunk] = useState(false);
+  const [historyWidth, setHistoryWidth] = useState(264);
+  const [isResizing, setIsResizing] = useState(false);
+  const [rustPaneWidth, setRustPaneWidth] = useState(760);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pluginsOpen, setPluginsOpen] = useState(false);
-  const [icebreakerStudioOpen, setIcebreakerStudioOpen] = useState(false);
-  const [icebreakerNestId, setIcebreakerNestId] = useState<string>(
-    nests.find((n) => n.joined)?.id ?? nests[0]?.id ?? ''
-  );
-  const [icebreakerChannel, setIcebreakerChannel] = useState<'general' | 'local-conversation'>(
-    'general'
-  );
-  const [icebreakerTone, setIcebreakerTone] = useState<'warm' | 'local' | 'showcase'>('warm');
-  const [icebreakerIdx, setIcebreakerIdx] = useState(0);
-  const [icebreakerPostedNotice, setIcebreakerPostedNotice] = useState<string | null>(null);
   const [enabledPlugins, setEnabledPlugins] = useState<Record<string, boolean>>({
     nest_matcher: true,
-    ai_icebreakers: true,
-    seeds_drafter: true,
     events_lookup: true,
+    community_insights: true,
+    smart_summaries: true,
   });
 
-  // Prompt History
+  // Historical Conversations
   const [promptHistory, setPromptHistory] = useState<PromptHistoryEntry[]>([
     {
       id: 'hist_seed_1',
@@ -422,6 +418,30 @@ export function RustAgentPanel({
       prompt: 'Help me brainstorm a creative weekend plan',
       mode: 'general',
       timestamp: 'Yesterday',
+    },
+    {
+      id: 'hist_seed_3',
+      prompt: 'How do I join upcoming events on Cronium?',
+      mode: 'general',
+      timestamp: '2 days ago',
+    },
+    {
+      id: 'hist_seed_4',
+      prompt: 'Best communities for calm UI design & sketching',
+      mode: 'general',
+      timestamp: '4 days ago',
+    },
+    {
+      id: 'hist_seed_5',
+      prompt: 'Local coffee & coworking meetups in Austin',
+      mode: 'general',
+      timestamp: 'Last week',
+    },
+    {
+      id: 'hist_seed_6',
+      prompt: 'Tips for hosting a friendly neighborhood workshop',
+      mode: 'general',
+      timestamp: 'Last week',
     },
   ]);
 
@@ -482,7 +502,6 @@ export function RustAgentPanel({
 
   const handleStarterPromptClick = async (promptText: string) => {
     if (isStreaming) return;
-    setHistoryOpen(false);
     setMenuOpen(false);
     setPluginsOpen(false);
     if (mode === 'matcher') onModeChange('general');
@@ -585,10 +604,6 @@ export function RustAgentPanel({
   };
 
   const handleHeaderBack = () => {
-    if (icebreakerStudioOpen) {
-      setIcebreakerStudioOpen(false);
-      return;
-    }
     if (mode === 'matcher') {
       onModeChange('general');
       return;
@@ -600,576 +615,560 @@ export function RustAgentPanel({
     onBack?.();
   };
 
-  const selectedIcebreakerNest =
-    nests.find((n) => n.id === icebreakerNestId) ?? nests.find((n) => n.joined) ?? nests[0];
-  const currentIcebreakerPool = ICEBREAKER_TEMPLATES[icebreakerTone];
-  const activeIcebreakerText =
-    currentIcebreakerPool[icebreakerIdx % currentIcebreakerPool.length];
-
-  const handleShuffleIcebreaker = () => {
-    setIcebreakerIdx((prev) => prev + 1);
-    setIcebreakerPostedNotice(null);
+  const handleStartNewChat = () => {
+    onModeChange('general');
+    onResetChat();
+    setMenuOpen(false);
+    setPluginsOpen(false);
   };
 
-  const handlePostGeneratedIcebreaker = () => {
-    if (!selectedIcebreakerNest) return;
-    if (onPostIcebreakerToNest) {
-      onPostIcebreakerToNest(
-        selectedIcebreakerNest.id,
-        icebreakerChannel,
-        activeIcebreakerText
-      );
-      setIcebreakerPostedNotice(
-        `Posted to ${selectedIcebreakerNest.name} (#${icebreakerChannel})`
-      );
+  const handleDeleteHistoryItem = (id: string) => {
+    setPromptHistory((prev) => prev.filter((entry) => entry.id !== id));
+  };
+
+  // Track Rust AI workspace width so both layouts adapt smoothly during left/right dragging
+  useEffect(() => {
+    const el = rustPaneRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setRustPaneWidth(entry.contentRect.width);
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [historyOpen]);
+
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const rect = sectionRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const rawWidth = e.clientX - rect.left;
+      if (rawWidth < 118) {
+        setHistoryShrunk(true);
+        return;
+      }
+      setHistoryShrunk(false);
+      const maxWidth = Math.max(220, Math.min(480, rect.width - 280));
+      const clamped = Math.max(176, Math.min(maxWidth, Math.round(rawWidth)));
+      setHistoryWidth(clamped);
+    };
+
+    const handlePointerUp = () => {
+      setIsResizing(false);
+    };
+
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    return () => {
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  }, [isResizing]);
+
+  const handleResizeKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const rect = sectionRef.current?.getBoundingClientRect();
+    const maxWidth = rect ? Math.max(220, Math.min(480, rect.width - 280)) : 440;
+    const delta = e.key === 'ArrowRight' ? 24 : -24;
+    if (historyShrunk && delta > 0) {
+      setHistoryShrunk(false);
+      setHistoryWidth(196);
+      return;
+    }
+    const next = historyWidth + delta;
+    if (next < 140) {
+      setHistoryShrunk(true);
     } else {
-      void handleStarterPromptClick(
-        `Customize this icebreaker for ${selectedIcebreakerNest.name} (#${icebreakerChannel}): "${activeIcebreakerText}"`
-      );
-      setIcebreakerStudioOpen(false);
+      setHistoryShrunk(false);
+      setHistoryWidth(Math.max(176, Math.min(maxWidth, next)));
     }
   };
 
+  const isHistoryWide = !historyShrunk && historyWidth >= 336;
+  const isHistoryTight = !historyShrunk && historyWidth < 216;
+  const isCompactRustPane = rustPaneWidth < 540;
+  const isNarrowRustPane = rustPaneWidth < 430;
+
   return (
     <section
+      ref={sectionRef}
       aria-label="Rust AI Assistant"
-      className={`bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-[28px] flex flex-col overflow-hidden shadow-[0_12px_40px_rgba(91,67,246,0.06)] relative ${
+      className={`bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-[28px] flex flex-row overflow-hidden shadow-[0_12px_40px_rgba(91,67,246,0.06)] relative ${
         compact ? 'h-[540px]' : 'h-[calc(100vh-6.75rem)] min-h-[660px] max-h-[820px]'
       }`}
     >
-      {/* Top Header Bar: Purple Sparkle Orb + Rust AI + AI Agent pill + (i) & ... */}
-      <div className="px-5 sm:px-6 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3.5 min-w-0">
-            {(hasConversation || mode === 'matcher' || icebreakerStudioOpen) && (
-              <button
-                type="button"
-                onClick={handleHeaderBack}
-                aria-label="Back to welcome"
-                title="Back to welcome"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-            )}
-
-            <RustOrbIcon size="md" />
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-[16px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">
-                  Rust AI
-                </h2>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                Your intelligent companion for finding the right communities
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {(hasConversation || mode === 'matcher') && (
-              <button
-                type="button"
-                onClick={() => {
-                  onModeChange('general');
-                  onResetChat();
-                }}
-                title="New conversation"
-                className="h-8 px-2.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">New Chat</span>
-              </button>
-            )}
-            {compact && onExpandFull && (
-              <button
-                type="button"
-                onClick={onExpandFull}
-                className="px-2.5 py-1.5 rounded-full text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span>Expand</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setPluginsOpen((o) => !o);
-                setMenuOpen(false);
-                setHistoryOpen(false);
-              }}
-              aria-label="Rust AI capabilities and plugins"
-              title="Capabilities & plugins"
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                pluginsOpen
-                  ? 'bg-[#F1EEFF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Info className="w-[18px] h-[18px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen((o) => !o);
-                setPluginsOpen(false);
-                setHistoryOpen(false);
-              }}
-              aria-label="Rust AI modes"
-              title="Modes & tools"
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                menuOpen
-                  ? 'bg-[#F1EEFF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <MoreHorizontal className="w-[18px] h-[18px]" />
-            </button>
-          </div>
-        </div>
-
-        {/* Three Horizontal Bars directly below the Rust AI Icon for History */}
-        <div className="mt-2.5 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setHistoryOpen((o) => !o);
-              setMenuOpen(false);
-              setPluginsOpen(false);
-            }}
-            aria-label="Toggle Rust AI history"
-            aria-expanded={historyOpen}
-            title="Chat history"
-            className={`w-11 h-8 rounded-xl inline-flex items-center justify-center transition-colors cursor-pointer ${
-              historyOpen
-                ? 'bg-[#F1EEFF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC]'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+      {/* Resizable Grey History Sidebar Layout (same grey surface as interest bar, dark text) */}
+      {historyOpen && (
+        <>
+          <aside
+            aria-label="Historical conversations"
+            style={{ width: historyShrunk ? 68 : historyWidth }}
+            className={`bg-[#EFF3F8] dark:bg-slate-800/95 text-[#334155] dark:text-slate-100 flex flex-col shrink-0 overflow-hidden ${
+              isResizing ? 'transition-none' : 'transition-[width] duration-200 ease-out'
             }`}
           >
-            <Menu className="w-[19px] h-[19px]" strokeWidth={2.1} />
-          </button>
-          {historyOpen && (
-            <span className="text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC]">
-              History ({promptHistory.length})
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Dedicated History Panel (Triggered by the 3 horizontal bars below the Rust AI icon) */}
-      {historyOpen && (
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/85 space-y-3 shrink-0 view-enter">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-              <Clock className="w-3.5 h-3.5 text-[#6338F6] dark:text-[#A5B4FC]" />
-              <span>Conversation History</span>
-            </span>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  onModeChange('general');
-                  onResetChat();
-                  setHistoryOpen(false);
-                }}
-                className="text-[11px] font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:underline inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>New chat</span>
-              </button>
-              {promptHistory.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setPromptHistory([])}
-                  className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  <span>Clear all</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {promptHistory.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 py-2">
-              No saved chats yet. Ask Rust AI anything to build your history.
-            </p>
-          ) : (
-            <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
-              {promptHistory.map((item) => (
-                <div
-                  key={item.id}
-                  className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-[#6338F6]/50 flex items-center justify-between gap-2.5 transition-colors"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHistoryOpen(false);
-                      void handleStarterPromptClick(item.prompt);
-                    }}
-                    className="min-w-0 flex-1 text-left cursor-pointer"
-                  >
-                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
-                      {item.prompt}
-                    </p>
-                    <span className="text-[10.5px] text-slate-400">
-                      {item.timestamp} · {item.mode === 'matcher' ? 'Nest Match' : 'Assistant'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInput(item.prompt);
-                      setHistoryOpen(false);
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-[#EEF2FF] dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-[#6338F6] dark:text-[#A5B4FC] text-[11px] font-semibold shrink-0 cursor-pointer"
-                  >
-                    Reuse
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Collapsible Menu & Modes Panel (Triggered by ...) */}
-      {menuOpen && (
-        <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/80 space-y-3.5 shrink-0 view-enter">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {([
-              { id: 'general', label: 'Assistant' },
-              { id: 'matcher', label: '3-Step Nest Match' },
-              { id: 'composer', label: 'Seed Draft' },
-              { id: 'digest', label: 'Digest' },
-            ] as const).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setIcebreakerStudioOpen(false);
-                  onModeChange(item.id);
-                  setMenuOpen(false);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                  !icebreakerStudioOpen && mode === item.id
-                    ? 'bg-[#6338F6] text-white'
-                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[#6338F6]/50'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => {
-                setIcebreakerStudioOpen(true);
-                setMenuOpen(false);
-              }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                icebreakerStudioOpen
-                  ? 'bg-[#6338F6] text-white'
-                  : 'bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[#6338F6] dark:text-[#A5B4FC] hover:border-[#6338F6]'
+            {/* Grey Sidebar Top Header with Shrink / Expand Controls */}
+            <div
+              className={`px-3 pt-3.5 pb-2.5 border-b border-slate-200/90 dark:border-slate-700/80 flex items-center ${
+                historyShrunk ? 'justify-center' : 'justify-between gap-2'
               }`}
             >
-              <Sparkles className="w-3 h-3" />
-              <span>AI Icebreakers</span>
-            </button>
-          </div>
+              {!historyShrunk && (
+                <div className="flex items-center gap-2 min-w-0 pl-1">
+                  <History className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                  <span className="text-[13px] font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                    History
+                  </span>
+                </div>
+              )}
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                <Clock className="w-3.5 h-3.5 text-[#6338F6] dark:text-[#A5B4FC]" />
-                <span>Prompt History</span>
-              </span>
-              {promptHistory.length > 0 && (
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setPromptHistory([])}
-                  className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  onClick={() => setHistoryShrunk((prev) => !prev)}
+                  aria-label={historyShrunk ? 'Expand history layout' : 'Shrink history layout'}
+                  title={historyShrunk ? 'Expand history' : 'Shrink history'}
+                  className="w-8 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-slate-700 flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-3 h-3" />
-                  <span>Clear all</span>
+                  {historyShrunk ? (
+                    <PanelLeftOpen className="w-4 h-4" />
+                  ) : (
+                    <PanelLeftClose className="w-4 h-4" />
+                  )}
                 </button>
-              )}
+                {!historyShrunk && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistoryOpen(false);
+                      setHistoryShrunk(false);
+                    }}
+                    aria-label="Close history"
+                    title="Close history"
+                    className="w-8 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
 
-            {promptHistory.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                No recent prompts saved yet.
-              </p>
-            ) : (
-              <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-                {promptHistory.map((item) => (
-                  <div
-                    key={item.id}
-                    className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">
-                        {item.prompt}
-                      </p>
-                      <span className="text-[10px] text-slate-400">{item.timestamp}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setInput(item.prompt);
-                        setMenuOpen(false);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#EEF2FF] dark:bg-indigo-950/70 text-[#6338F6] dark:text-[#A5B4FC] text-[11px] font-semibold shrink-0 cursor-pointer"
-                    >
-                      Restore
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Collapsible Plugins Panel (Triggered by 🧩 3 plugins) */}
-      {pluginsOpen && (
-        <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/80 space-y-2.5 shrink-0 view-enter">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-900 dark:text-white">
-              Active Cronium Plugins
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                onModeChange('matcher');
-                setPluginsOpen(false);
-              }}
-              className="text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:underline cursor-pointer"
+            {/* Action Bars Above Historical Conversations: Plugin, More, New chat */}
+            <div
+              className={`py-2.5 border-b border-slate-200/90 dark:border-slate-700/80 shrink-0 ${
+                isHistoryTight ? 'px-2 space-y-1.5' : isHistoryWide ? 'px-3 grid grid-cols-3 gap-1.5' : 'px-2.5 space-y-1.5'
+              }`}
             >
-              Open 3-Step Matchmaker →
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {[
-              {
-                id: 'nest_matcher',
-                name: 'Nest Matchmaker',
-                desc: 'Ranks communities & local chapters',
-              },
-              {
-                id: 'ai_icebreakers',
-                name: 'AI Icebreakers',
-                desc: 'Generates warm conversation starters for Nests',
-              },
-              {
-                id: 'seeds_drafter',
-                name: 'Seeds Post Drafter',
-                desc: 'Writes warm posts & photo captions',
-              },
-              {
-                id: 'events_lookup',
-                name: 'Events & Live Rooms',
-                desc: 'Finds upcoming meetups & talks',
-              },
-            ].map((plugin) => (
-              <label
-                key={plugin.id}
-                className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2 cursor-pointer"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                    {plugin.name}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                    {plugin.desc}
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={enabledPlugins[plugin.id]}
-                  onChange={(e) =>
-                    setEnabledPlugins((prev) => ({ ...prev, [plugin.id]: e.target.checked }))
-                  }
-                  className="mt-0.5 w-4 h-4 accent-[#6338F6] cursor-pointer"
-                />
-              </label>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Main Content Area: AI Icebreakers Studio OR 3-Step Matchmaker OR Welcome Screen OR Chat Stream */}
-      <div className="flex-1 overflow-y-auto px-5 py-6">
-        {icebreakerStudioOpen ? (
-          <div className="max-w-lg mx-auto space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EEF2FF] dark:bg-indigo-950 text-[#6338F6] dark:text-[#A5B4FC] text-xs font-bold">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>AI Icebreakers Studio</span>
-              </span>
               <button
                 type="button"
-                onClick={() => setIcebreakerStudioOpen(false)}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                onClick={() => {
+                  setPluginsOpen((o) => !o);
+                  setMenuOpen(false);
+                }}
+                title="Plugin"
+                className={`w-full rounded-xl text-[12.5px] font-semibold flex items-center border transition-colors cursor-pointer ${
+                  historyShrunk
+                    ? 'h-10 justify-center px-0'
+                    : isHistoryWide
+                      ? 'h-9 justify-center px-2 gap-1.5'
+                      : 'h-9 px-3 gap-2.5'
+                } ${
+                  pluginsOpen
+                    ? 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white shadow-2xs'
+                    : 'bg-white/65 hover:bg-white dark:bg-slate-900/50 dark:hover:bg-slate-900 border-slate-200/70 dark:border-slate-700/70 text-[#334155] dark:text-slate-100'
+                }`}
               >
-                Back to Rust AI
+                <Puzzle className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                {!historyShrunk && <span className="truncate">Plugin</span>}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen((o) => !o);
+                  setPluginsOpen(false);
+                }}
+                title="More"
+                className={`w-full rounded-xl text-[12.5px] font-semibold flex items-center border transition-colors cursor-pointer ${
+                  historyShrunk
+                    ? 'h-10 justify-center px-0'
+                    : isHistoryWide
+                      ? 'h-9 justify-center px-2 gap-1.5'
+                      : 'h-9 px-3 gap-2.5'
+                } ${
+                  menuOpen
+                    ? 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white shadow-2xs'
+                    : 'bg-white/65 hover:bg-white dark:bg-slate-900/50 dark:hover:bg-slate-900 border-slate-200/70 dark:border-slate-700/70 text-[#334155] dark:text-slate-100'
+                }`}
+              >
+                <MoreHorizontal className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                {!historyShrunk && <span className="truncate">More</span>}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleStartNewChat}
+                title="New chat"
+                className={`w-full rounded-xl text-[12.5px] font-semibold flex items-center border border-slate-200/80 dark:border-slate-700/80 transition-colors cursor-pointer ${
+                  historyShrunk
+                    ? 'h-10 justify-center px-0'
+                    : isHistoryWide
+                      ? 'h-9 justify-center px-2 gap-1.5'
+                      : 'h-9 px-3 gap-2.5'
+                } bg-white/90 hover:bg-white dark:bg-slate-900/75 dark:hover:bg-slate-900 text-slate-900 dark:text-white`}
+              >
+                <SquarePen className="w-4 h-4 text-slate-700 dark:text-slate-200 shrink-0" />
+                {!historyShrunk && <span className="truncate">New chat</span>}
               </button>
             </div>
 
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Spark a friendly Nest conversation
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Pick a community, choose the vibe, and post an AI icebreaker directly into your Nest chat.
-              </p>
-            </div>
+            {/* Historical Conversations Header List */}
+            <div
+              className={`flex-1 overflow-y-auto py-3 space-y-1.5 ${
+                isHistoryTight ? 'px-2' : isHistoryWide ? 'px-3' : 'px-2.5'
+              }`}
+            >
+              {!historyShrunk && (
+                <div className="flex items-center justify-between px-1.5 pb-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Conversations
+                  </span>
+                </div>
+              )}
 
-            {/* Select Target Nest */}
-            <div className="space-y-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Choose Nest
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {nests.map((nest) => {
-                  const selected = selectedIcebreakerNest?.id === nest.id;
-                  return (
+              {promptHistory.length === 0 ? (
+                !historyShrunk && (
+                  <p className="px-2 py-4 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    No historical conversations yet. Start a new chat with Rust AI to see them here.
+                  </p>
+                )
+              ) : (
+                promptHistory.map((item) =>
+                  historyShrunk ? (
                     <button
-                      key={nest.id}
+                      key={item.id}
                       type="button"
-                      onClick={() => {
-                        setIcebreakerNestId(nest.id);
-                        setIcebreakerPostedNotice(null);
-                      }}
-                      className={`p-2.5 rounded-xl border flex items-center gap-2.5 text-left transition-all cursor-pointer ${
-                        selected
-                          ? 'border-[#6338F6] bg-[#F5F3FF] dark:bg-indigo-950/50'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
-                      }`}
+                      onClick={() => void handleStarterPromptClick(item.prompt)}
+                      title={item.prompt}
+                      className="w-10 h-10 mx-auto rounded-xl bg-white/70 hover:bg-white dark:bg-slate-900/50 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
                     >
-                      <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-900 shrink-0">
-                        {nest.coverImage ? (
-                          <img
-                            src={nest.coverImage}
-                            alt={nest.name}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div
-                            className="w-full h-full flex items-center justify-center text-white text-[10px] font-bold"
-                            style={{ backgroundColor: nest.accentHex }}
-                          >
-                            {nest.name.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {nest.name}
-                      </span>
+                      <MessageSquare className="w-4 h-4" />
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Channel & Tone */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                {(['general', 'local-conversation'] as const).map((ch) => (
-                  <button
-                    key={ch}
-                    type="button"
-                    onClick={() => {
-                      setIcebreakerChannel(ch);
-                      setIcebreakerTone(ch === 'local-conversation' ? 'local' : 'warm');
-                      setIcebreakerPostedNotice(null);
-                    }}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
-                      icebreakerChannel === ch
-                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    #{ch}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                {([
-                  { id: 'warm', label: 'Warm' },
-                  { id: 'local', label: 'Local Meetup' },
-                  { id: 'showcase', label: 'Show & Tell' },
-                ] as const).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      setIcebreakerTone(t.id);
-                      setIcebreakerPostedNotice(null);
-                    }}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
-                      icebreakerTone === t.id
-                        ? 'border-[#6338F6] bg-[#EEF2FF] dark:bg-indigo-950/60 text-[#6338F6] dark:text-[#A5B4FC]'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Generated Icebreaker Preview Card */}
-            <div className="p-4 rounded-2xl bg-[#F8FAFF] dark:bg-slate-950/70 border border-indigo-200/80 dark:border-indigo-900/60 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#6338F6] dark:text-[#A5B4FC]">
-                  Ready-to-Post AI Icebreaker
-                </span>
-                <button
-                  type="button"
-                  onClick={handleShuffleIcebreaker}
-                  className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#6338F6] inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  <span>Shuffle</span>
-                </button>
-              </div>
-              <p className="text-[13.5px] text-slate-800 dark:text-slate-100 leading-relaxed">
-                {activeIcebreakerText}
-              </p>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIcebreakerStudioOpen(false);
-                    void handleStarterPromptClick(
-                      `Write 3 fresh, friendly AI icebreakers for "${selectedIcebreakerNest?.name ?? 'my Nest'}" (#${icebreakerChannel}) with a ${icebreakerTone} tone.`
-                    );
-                  }}
-                  className="text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:underline cursor-pointer"
-                >
-                  Ask Rust to write 3 custom ideas →
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePostGeneratedIcebreaker}
-                  className="h-9 px-4 rounded-xl bg-[#6338F6] hover:bg-[#5228E4] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Post to Nest</span>
-                </button>
-              </div>
-              {icebreakerPostedNotice && (
-                <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  {icebreakerPostedNotice}
-                </p>
+                  ) : (
+                    <div
+                      key={item.id}
+                      className="group px-2.5 py-2 rounded-xl bg-white/55 hover:bg-white dark:bg-slate-900/40 dark:hover:bg-slate-900/80 border border-transparent hover:border-slate-200/90 dark:hover:border-slate-700 flex items-start justify-between gap-2 transition-colors"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void handleStarterPromptClick(item.prompt)}
+                        className="min-w-0 flex-1 text-left flex items-start gap-2 cursor-pointer"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200 shrink-0 mt-0.5" />
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`text-[12.5px] font-medium text-slate-900 dark:text-slate-100 leading-snug ${
+                              isHistoryTight ? 'truncate' : 'line-clamp-2'
+                            }`}
+                          >
+                            {item.prompt}
+                          </p>
+                          <span className="block text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            {item.timestamp}
+                          </span>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteHistoryItem(item.id)}
+                        aria-label="Remove conversation from history"
+                        title="Remove"
+                        className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-all shrink-0 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )
+                )
               )}
             </div>
+          </aside>
+
+          {/* Draggable Vertical Split Handle — Drag Left or Right to Adjust Both Layouts */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize history and Rust AI panels"
+            aria-valuemin={68}
+            aria-valuemax={480}
+            aria-valuenow={historyShrunk ? 68 : historyWidth}
+            tabIndex={0}
+            title="Drag left or right to resize"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              setIsResizing(true);
+            }}
+            onKeyDown={handleResizeKeyDown}
+            className={`group w-2 shrink-0 cursor-col-resize touch-none flex items-center justify-center border-r border-slate-200/80 dark:border-slate-700/80 transition-colors focus:outline-none ${
+              isResizing
+                ? 'bg-[#E2E8F0] dark:bg-slate-700'
+                : 'bg-[#EFF3F8] hover:bg-[#E2E8F0] dark:bg-slate-800/95 dark:hover:bg-slate-700'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`w-[3px] h-10 rounded-full transition-colors ${
+                isResizing
+                  ? 'bg-slate-600 dark:bg-slate-300'
+                  : 'bg-slate-300 dark:bg-slate-600 group-hover:bg-slate-500 dark:group-hover:bg-slate-400'
+              }`}
+            />
           </div>
-        ) : mode === 'matcher' ? (
-          <div className="max-w-lg mx-auto space-y-4">
+        </>
+      )}
+
+      {/* Main Rust AI Workspace (Adapts smoothly when history sidebar is dragged left/right or shrunk) */}
+      <div
+        ref={rustPaneRef}
+        className="flex-1 min-w-0 flex flex-col bg-white dark:bg-slate-900"
+      >
+        {/* Top Header Bar: Purple Sparkle Orb + Rust AI + ... */}
+        <div
+          className={`pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900 ${
+            isCompactRustPane ? 'px-4' : 'px-5 sm:px-6'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              {(hasConversation || mode === 'matcher') && (
+                <button
+                  type="button"
+                  onClick={handleHeaderBack}
+                  aria-label="Back to welcome"
+                  title="Back to welcome"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+              )}
+
+              <RustOrbIcon size="md" />
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-[16px] font-extrabold text-slate-900 dark:text-white leading-tight truncate">
+                    Rust AI
+                  </h2>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  Your intelligent companion for finding the right communities
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {(hasConversation || mode === 'matcher') && (
+                <button
+                  type="button"
+                  onClick={handleStartNewChat}
+                  title="New conversation"
+                  className="h-8 px-2.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {!isNarrowRustPane && <span className="hidden sm:inline">New Chat</span>}
+                </button>
+              )}
+              {compact && onExpandFull && (
+                <button
+                  type="button"
+                  onClick={onExpandFull}
+                  className="px-2.5 py-1.5 rounded-full text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>Expand</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen((o) => !o);
+                  setPluginsOpen(false);
+                }}
+                aria-label="Rust AI modes"
+                title="Modes & tools"
+                className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  menuOpen
+                    ? 'bg-[#EFF3F8] dark:bg-slate-800 text-slate-800 dark:text-slate-100'
+                    : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <MoreHorizontal className="w-[18px] h-[18px]" />
+              </button>
+            </div>
+          </div>
+
+          {/* Three Horizontal Bars directly below the Rust AI Icon for History Sidebar */}
+          <div className="mt-2.5 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (historyOpen) {
+                  setHistoryOpen(false);
+                  setHistoryShrunk(false);
+                } else {
+                  setHistoryShrunk(false);
+                  setHistoryOpen(true);
+                }
+              }}
+              aria-label="Toggle Rust AI history"
+              aria-expanded={historyOpen}
+              title="History"
+              className={`w-11 h-8 rounded-xl inline-flex items-center justify-center transition-colors cursor-pointer ${
+                historyOpen
+                  ? 'bg-[#EFF3F8] dark:bg-slate-800 text-slate-900 dark:text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Menu className="w-[19px] h-[19px]" strokeWidth={2.1} />
+            </button>
+          </div>
+        </div>
+
+        {/* Collapsible Modes Panel: Widened Assistant & 3-Step Nest Match */}
+        {menuOpen && (
+          <div
+            className={`py-3.5 border-b border-slate-200 dark:border-slate-700/80 bg-[#EFF3F8] dark:bg-slate-800/85 shrink-0 view-enter ${
+              isCompactRustPane ? 'px-4' : 'px-5 sm:px-6'
+            }`}
+          >
+            <div
+              className={`grid gap-3 w-full ${isNarrowRustPane ? 'grid-cols-1' : 'grid-cols-2'}`}
+            >
+              {([
+                { id: 'general', label: 'Assistant' },
+                { id: 'matcher', label: '3-Step Nest Match' },
+              ] as const).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    if (item.id === 'matcher' && onOpenHomeMatcher) {
+                      onOpenHomeMatcher();
+                      return;
+                    }
+                    onModeChange(item.id);
+                  }}
+                  className={`w-full h-11 px-5 rounded-xl text-[13.5px] font-semibold inline-flex items-center justify-center transition-all cursor-pointer ${
+                    mode === item.id
+                      ? 'bg-[#6338F6] text-white shadow-[0_4px_14px_rgba(99,56,246,0.24)]'
+                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6338F6]/50'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Collapsible Plugins Panel (Triggered from Plugin bar in History Sidebar) */}
+        {pluginsOpen && (
+          <div
+            className={`py-3.5 border-b border-slate-200 dark:border-slate-800 bg-[#FAFBFD] dark:bg-slate-950/80 space-y-2.5 shrink-0 view-enter ${
+              isCompactRustPane ? 'px-4' : 'px-5 sm:px-6'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-900 dark:text-white">
+                Active Cronium Plugins
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPluginsOpen(false);
+                  if (onOpenHomeMatcher) {
+                    onOpenHomeMatcher();
+                    return;
+                  }
+                  onModeChange('matcher');
+                }}
+                className="text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC] hover:underline cursor-pointer"
+              >
+                Open 3-Step Matchmaker →
+              </button>
+            </div>
+            <div
+              className={`grid gap-2 ${
+                isCompactRustPane ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+              }`}
+            >
+              {[
+                {
+                  id: 'nest_matcher',
+                  name: 'Nest Matchmaker',
+                  desc: 'Ranks communities & local chapters',
+                },
+                {
+                  id: 'events_lookup',
+                  name: 'Events & Live Rooms',
+                  desc: 'Finds upcoming meetups & talks',
+                },
+                {
+                  id: 'community_insights',
+                  name: 'Community Insights',
+                  desc: 'Highlights active topics across your Nests',
+                },
+                {
+                  id: 'smart_summaries',
+                  name: 'Smart Summaries',
+                  desc: 'Recaps long threads in plain language',
+                },
+              ].map((plugin) => (
+                <label
+                  key={plugin.id}
+                  className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {plugin.name}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                      {plugin.desc}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(enabledPlugins[plugin.id])}
+                    onChange={(e) =>
+                      setEnabledPlugins((prev) => ({ ...prev, [plugin.id]: e.target.checked }))
+                    }
+                    className="mt-0.5 w-4 h-4 accent-[#6338F6] cursor-pointer"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Main Content Area: 3-Step Matchmaker OR Welcome Screen OR Chat Stream */}
+        <div
+          className={`flex-1 overflow-y-auto ${
+            isCompactRustPane ? 'px-4 py-5' : 'px-5 sm:px-6 py-6'
+          }`}
+        >
+          {mode === 'matcher' ? (
+            <div className="max-w-lg mx-auto space-y-4">
             {wizardStep !== 'results' ? (
               <>
                 <div className="flex items-center justify-between gap-2">
@@ -1457,11 +1456,29 @@ export function RustAgentPanel({
             )}
           </div>
         ) : !hasConversation ? (
-          /* Centered Welcome Canvas matching Screenshot */
-          <div className="h-full max-w-[560px] mx-auto py-4 flex flex-col items-center justify-center">
-            <RustRobotMascot />
+          /* Centered Welcome Canvas — adapts dynamically as user drags left/right */
+          <div
+            className={`h-full mx-auto py-4 flex flex-col items-center justify-center ${
+              isCompactRustPane ? 'max-w-[440px]' : 'max-w-[560px]'
+            }`}
+          >
+            <div
+              className={`transition-transform ${
+                isNarrowRustPane ? 'scale-80 -my-4' : isCompactRustPane ? 'scale-90 -my-2' : ''
+              }`}
+            >
+              <RustRobotMascot />
+            </div>
 
-            <h1 className="mt-2 text-[26px] sm:text-[28px] font-extrabold tracking-tight text-slate-900 dark:text-white text-center leading-tight">
+            <h1
+              className={`mt-2 font-extrabold tracking-tight text-slate-900 dark:text-white text-center leading-tight ${
+                isNarrowRustPane
+                  ? 'text-[20px]'
+                  : isCompactRustPane
+                    ? 'text-[22px] sm:text-[24px]'
+                    : 'text-[26px] sm:text-[28px]'
+              }`}
+            >
               <span>Ask me anything, </span>
               <span className="text-[#6338F6] dark:text-[#818CF8]">{firstNameDisplay}</span>
             </h1>
@@ -1471,14 +1488,18 @@ export function RustAgentPanel({
               connect with like-minded people.
             </p>
 
-            {/* "Try asking..." Interest-Bar Pill + 2x2 Suggestion Grid */}
+            {/* "Try asking..." Interest-Bar Pill + Responsive Suggestion Grid */}
             <div className="w-full mt-7">
               <div className="inline-flex items-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#EFF3F8] dark:bg-slate-800 text-[12.5px] font-medium text-slate-800 dark:text-slate-100 leading-snug mb-2.5">
                 <Zap className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                 <span>Try asking...</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div
+                className={`grid gap-3 ${
+                  isCompactRustPane ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+                }`}
+              >
                 {TRY_ASKING_CARDS.map((card) => {
                   const Icon = card.icon;
                   return (
@@ -1591,10 +1612,12 @@ export function RustAgentPanel({
         )}
       </div>
 
-      {/* Bottom Floating Pill Composer matching Screenshot */}
+      {/* Bottom Floating Pill Composer */}
       <form
         onSubmit={handleSubmit}
-        className="px-5 sm:px-6 pb-5 pt-2 bg-white dark:bg-slate-900 shrink-0 space-y-2"
+        className={`pb-5 pt-2 bg-white dark:bg-slate-900 shrink-0 space-y-2 ${
+          isCompactRustPane ? 'px-4' : 'px-5 sm:px-6'
+        }`}
       >
         {attachedFileName && (
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#EEF2FF] dark:bg-indigo-950/60 text-xs font-semibold text-[#6338F6] dark:text-[#A5B4FC]">
@@ -1665,6 +1688,7 @@ export function RustAgentPanel({
           )}
         </div>
       </form>
+      </div>
     </section>
   );
 }

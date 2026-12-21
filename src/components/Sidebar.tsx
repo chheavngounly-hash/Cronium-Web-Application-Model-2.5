@@ -150,7 +150,7 @@ export function Sidebar({
             }}
             className="w-full flex items-center gap-2.5 px-1.5 py-2 -mx-1.5 rounded-xl text-[12.5px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
           >
-            <Calendar className="w-4 h-4 text-[#5B43F6] dark:text-[#818CF8] shrink-0" />
+            <Calendar className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
             <span>Community Events</span>
           </button>
 
@@ -162,7 +162,7 @@ export function Sidebar({
             }}
             className="w-full flex items-center gap-2.5 px-1.5 py-2 -mx-1.5 rounded-xl text-[12.5px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
           >
-            <Compass className="w-4 h-4 text-[#5B43F6] dark:text-[#818CF8] shrink-0" />
+            <Compass className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
             <span>AI Matchmaker</span>
           </button>
         </div>

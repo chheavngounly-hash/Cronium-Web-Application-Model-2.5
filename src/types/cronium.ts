@@ -76,6 +76,7 @@ export interface UserProfile {
   impressionsCount: number;
   communitiesCount?: number;
   hideCommunitiesOnProfile: boolean;
+  hideConnectionsOnProfile?: boolean;
   verifiedLinks: VerifiedLink[];
   achievements: ProfileAchievement[];
   highlightsSummary?: ProfileHighlightsSummary;

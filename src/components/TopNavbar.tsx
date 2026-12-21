@@ -18,7 +18,7 @@ import { CroniumLogo } from './CroniumLogo';
 
 export type TopNavSectionId = Exclude<NavSection, 'home'>;
 
-export const DEFAULT_TOP_NAV_ORDER: TopNavSectionId[] = [
+const FIXED_TOP_NAV_ORDER: TopNavSectionId[] = [
   'nests',
   'seeds',
   'rust',
@@ -28,7 +28,6 @@ export const DEFAULT_TOP_NAV_ORDER: TopNavSectionId[] = [
 
 interface TopNavbarProps {
   activeSection: NavSection;
-  sectionOrder?: TopNavSectionId[];
   onSelectSection: (section: NavSection) => void;
   unreadNotificationsCount: number;
   searchQuery: string;
@@ -54,7 +53,6 @@ const FEATURE_TAB_META: Record<
 
 export function TopNavbar({
   activeSection,
-  sectionOrder = DEFAULT_TOP_NAV_ORDER,
   onSelectSection,
   unreadNotificationsCount,
   searchQuery,
@@ -67,10 +65,7 @@ export function TopNavbar({
   onOpenCreateNest,
   onOpenPeopleSearch,
 }: TopNavbarProps) {
-  const orderedTabs =
-    sectionOrder.length === DEFAULT_TOP_NAV_ORDER.length
-      ? sectionOrder
-      : DEFAULT_TOP_NAV_ORDER;
+  const orderedTabs = FIXED_TOP_NAV_ORDER;
 
   return (
     <header className="sticky top-0 z-40 h-16 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors duration-200">
@@ -125,17 +120,17 @@ export function TopNavbar({
               onClick={() => onOpenPeopleSearch(searchQuery)}
               aria-label="Open AI People Finder"
               title="AI People Finder"
-              className="w-7 h-7 rounded-full bg-[#EFEAFF] hover:bg-[#E2D9FF] dark:bg-indigo-950/80 dark:hover:bg-indigo-900 text-[#633BF5] dark:text-[#A5B4FC] flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 transition-colors cursor-pointer"
+              className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 transition-colors cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Center Zone: Dynamic Time-Frequency Ordered Feature Tabs */}
+        {/* Center Zone: Fixed-Order Primary Feature Tabs (Centered Over Nests Second Layout) */}
         <nav
           aria-label="Primary features"
-          className="h-full flex items-stretch justify-center gap-2 sm:gap-4 lg:gap-5 xl:gap-6 overflow-x-auto xl:absolute xl:inset-y-0 xl:left-[calc(50%+34px)] xl:-translate-x-1/2"
+          className="h-full flex items-stretch justify-center gap-2 sm:gap-4 lg:gap-5 xl:gap-6 overflow-x-auto xl:absolute xl:inset-y-0 xl:left-[calc(50%+18px)] xl:-translate-x-1/2"
         >
           {orderedTabs.map((tabId) => {
             const active = activeSection === tabId;
@@ -154,7 +149,7 @@ export function TopNavbar({
                 >
                   <span className="relative flex flex-col items-center gap-0.5 pb-1.5">
                     <div
-                      className={`rounded-full p-[1px] ${
+                      className={`relative rounded-full p-[1px] ${
                         active ? 'ring-2 ring-[#4F39F6] dark:ring-[#7C86FF]' : ''
                       }`}
                     >
@@ -164,6 +159,10 @@ export function TopNavbar({
                         size="xs"
                         shape="circle"
                         className="w-6 h-6"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
                       />
                     </div>
                     <span className="text-[11.5px] font-semibold leading-tight hidden sm:inline">

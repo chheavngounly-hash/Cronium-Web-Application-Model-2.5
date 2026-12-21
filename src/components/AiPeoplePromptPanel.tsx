@@ -225,7 +225,7 @@ export function AiPeoplePromptPanel({
                 onClick={() => textareaRef.current?.focus()}
                 aria-label="Run AI people match"
                 title="Match people with AI"
-                className="w-9 h-9 rounded-full bg-[#EFEAFF] hover:bg-[#E2D9FF] dark:bg-indigo-950/80 dark:hover:bg-indigo-900 text-[#6B33FA] dark:text-[#A5B4FC] flex items-center justify-center transition-colors cursor-pointer"
+                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
               </button>

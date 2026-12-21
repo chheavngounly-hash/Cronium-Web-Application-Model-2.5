@@ -138,21 +138,21 @@ export function MutualFriendsCard({
     <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
       <div className="p-4 sm:p-5 space-y-3.5">
         {/* Card Header */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <span className="text-[14px] font-bold text-slate-900 dark:text-white inline-flex items-center gap-2">
-              <Users className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
-              <span className="truncate">{headingLabel}</span>
+        <div className="min-w-0">
+          <span className="text-[14px] font-bold text-slate-900 dark:text-white inline-flex items-center gap-2 max-w-full">
+            <Users className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+            <span className="truncate">
+              {headingLabel}{' '}
+              <span className="font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                ({mutualFriends.length})
+              </span>
             </span>
-            <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5">
-              {activeNest && !activePeer
-                ? `Top mutuals in ${activeNest.name} & common connections`
-                : 'Closest mutuals & common connected friends'}
-            </p>
-          </div>
-          <span className="font-mono tabular-nums text-xs font-semibold text-slate-400 shrink-0">
-            {mutualFriends.length}
           </span>
+          <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+            {activeNest && !activePeer
+              ? `Top mutuals in ${activeNest.name} & common connections`
+              : 'Closest mutuals & common connected friends'}
+          </p>
         </div>
 
         {isPrivate ? (
@@ -209,12 +209,9 @@ export function MutualFriendsCard({
             {/* Expanded Common Connected Friends Section */}
             {expanded && hasMore && (
               <div className="pt-2.5 space-y-2 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                    Common Connected Friends
-                  </span>
-                  <span className="font-mono tabular-nums text-[11px] text-slate-400">
-                    {commonConnectedFriends.length}
+                <div className="px-0.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 tabular-nums">
+                    Common Connected Friends ({commonConnectedFriends.length})
                   </span>
                 </div>
 

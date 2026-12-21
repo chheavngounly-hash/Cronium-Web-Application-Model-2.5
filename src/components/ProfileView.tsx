@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  Ban,
   Building2,
   CalendarCheck,
   Camera,
@@ -12,19 +13,21 @@ import {
   ChevronUp,
   Copy,
   Crown,
+  Download,
   Edit3,
   ExternalLink,
   Eye,
   FileText,
   Gift,
+  Globe,
   Handshake,
+  HelpCircle,
   Landmark,
   Link2,
+  Lock,
   MapPin,
   MessageCircle,
   MoreHorizontal,
-  Navigation,
-  Settings,
   Share2,
   Sparkles,
   Sun,
@@ -45,6 +48,7 @@ import type {
   UserProfile,
 } from '../types/cronium';
 import { Avatar } from './Avatar';
+import { CroniumLogo } from './CroniumLogo';
 import {
   EditHighlightsModal,
   EditVerifiedLinksModal,
@@ -68,6 +72,10 @@ import {
 import { MembershipTierModal } from './MembershipTierModal';
 import { MutualFriendsCard } from './MutualFriendsCard';
 import { ProfileInsightsModal } from './ProfileInsightsModal';
+import {
+  ProfileSettingsSheetsModal,
+  type ProfileSettingsSheetKey,
+} from './ProfileSettingsSheetsModal';
 import { resolveUserBadgeVariant, ScallopedVerifyBadge } from './ScallopedVerifyBadge';
 import { SeedCard } from './SeedCard';
 
@@ -251,10 +259,10 @@ function ProfileQrMatrixSvg({ seed }: { seed: string }) {
         ))}
       </svg>
 
-      {/* Centered Lavender Badge with Purple Arrow Icon */}
+      {/* Centered Cronium Logo Badge */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <div className="w-11 h-11 rounded-2xl bg-[#F3EFFF] border-2 border-white shadow-[0_4px_12px_rgba(107,51,250,0.14)] flex items-center justify-center">
-          <Navigation className="w-5 h-5 text-[#6B33FA] fill-[#6B33FA] -rotate-45 translate-x-[0.5px] -translate-y-[0.5px]" />
+        <div className="w-11 h-11 rounded-2xl bg-white border-2 border-white shadow-[0_4px_12px_rgba(15,23,42,0.12)] flex items-center justify-center">
+          <CroniumLogo size={28} className="dark:p-0 dark:rounded-none" />
         </div>
       </div>
     </div>
@@ -314,6 +322,9 @@ export function ProfileView({
   const [qrMode, setQrMode] = useState<'connect' | 'handshake'>('connect');
   const [qrMaxBrightness, setQrMaxBrightness] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const [activeSettingsSheet, setActiveSettingsSheet] =
+    useState<ProfileSettingsSheetKey>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [coverFailed, setCoverFailed] = useState(false);
 
@@ -337,6 +348,26 @@ export function ProfileView({
     setEditing(false);
     setMoreMenuOpen(false);
   }, [user.id]);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [moreMenuOpen]);
 
   const joinedNests = isOwnProfile
     ? nests.filter((n) => n.joined)
@@ -461,37 +492,39 @@ export function ProfileView({
         {/* LEFT/MAIN COLUMN (Hero, Verified Links, Highlights, Posts) */}
         <div className="xl:col-span-7 space-y-4 min-w-0">
           {/* 1. HERO PROFILE CARD */}
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
             {/* Unique Profile Cover Photo Banner (Clickable on own profile to open Profile Cover Background modal) */}
-            <div className="relative h-40 sm:h-48 w-full bg-slate-900 overflow-hidden group">
-              {!coverFailed && user.coverImage ? (
-                <img
-                  src={user.coverImage}
-                  alt={`${user.name} cover banner`}
-                  referrerPolicy="no-referrer"
-                  onError={() => setCoverFailed(true)}
-                  className={`w-full h-full object-cover transition-transform duration-300 ${
-                    isOwnProfile ? 'group-hover:scale-[1.02]' : ''
-                  }`}
-                />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-indigo-900 via-slate-900 to-rose-950" />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-slate-950/30 pointer-events-none" />
+            <div className="relative h-40 sm:h-48 w-full group">
+              <div className="absolute inset-0 bg-slate-900 rounded-t-[15px] overflow-hidden">
+                {!coverFailed && user.coverImage ? (
+                  <img
+                    src={user.coverImage}
+                    alt={`${user.name} cover banner`}
+                    referrerPolicy="no-referrer"
+                    onError={() => setCoverFailed(true)}
+                    className={`w-full h-full object-cover transition-transform duration-300 ${
+                      isOwnProfile ? 'group-hover:scale-[1.02]' : ''
+                    }`}
+                  />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-indigo-900 via-slate-900 to-rose-950" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-slate-950/30 pointer-events-none" />
 
-              {isOwnProfile && (
-                <button
-                  type="button"
-                  onClick={() => setCoverBackgroundModalOpen(true)}
-                  aria-label="Edit profile cover background"
-                  className="absolute inset-0 w-full h-full cursor-pointer focus:outline-none group/cover"
-                >
-                  <span className="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-slate-950/60 group-hover/cover:bg-slate-950/80 backdrop-blur-xs text-[11px] font-semibold text-white inline-flex items-center gap-1.5 opacity-0 group-hover/cover:opacity-100 transition-opacity">
-                    <Camera className="w-3.5 h-3.5" />
-                    <span>Edit Cover</span>
-                  </span>
-                </button>
-              )}
+                {isOwnProfile && (
+                  <button
+                    type="button"
+                    onClick={() => setCoverBackgroundModalOpen(true)}
+                    aria-label="Edit profile cover background"
+                    className="absolute inset-0 w-full h-full cursor-pointer focus:outline-none group/cover"
+                  >
+                    <span className="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-slate-950/60 group-hover/cover:bg-slate-950/80 backdrop-blur-xs text-[11px] font-semibold text-white inline-flex items-center gap-1.5 opacity-0 group-hover/cover:opacity-100 transition-opacity">
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>Edit Cover</span>
+                    </span>
+                  </button>
+                )}
+              </div>
 
               {/* Top-left floating circular Back button on Peer Profiles (Image 6) */}
               {!isOwnProfile && (
@@ -506,8 +539,8 @@ export function ProfileView({
                 </button>
               )}
 
-              {/* Top-right Share (+ More on own profile) floating buttons */}
-              <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-2">
+              {/* Top-right Share (+ Settings/More on own profile) floating buttons */}
+              <div className="absolute top-3.5 right-3.5 z-30 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() =>
@@ -525,74 +558,112 @@ export function ProfileView({
                 </button>
 
                 {isOwnProfile && (
-                  <div className="relative">
+                  <div ref={moreMenuRef} className="relative">
                     <button
                       type="button"
                       onClick={() => setMoreMenuOpen((o) => !o)}
-                      aria-label="Profile options"
+                      aria-label="Profile settings"
+                      aria-expanded={moreMenuOpen}
                       className="w-9 h-9 rounded-full bg-slate-950/55 hover:bg-slate-950/75 backdrop-blur-xs text-white flex items-center justify-center transition-colors cursor-pointer"
                     >
                       <MoreHorizontal className="w-4 h-4" />
                     </button>
 
                     {moreMenuOpen && (
-                      <div className="absolute right-0 top-11 z-20 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-1.5 text-xs">
+                      <div
+                        role="menu"
+                        aria-label="Profile settings menu"
+                        className="absolute right-0 top-12 z-40 w-[252px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-700/80 shadow-[0_14px_38px_rgba(15,23,42,0.14)] py-2.5 px-2"
+                      >
                         <button
                           type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setActiveSettingsSheet('blocked');
+                            setMoreMenuOpen(false);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer"
+                        >
+                          <Ban
+                            className="w-[17px] h-[17px] text-slate-500 dark:text-slate-400 shrink-0"
+                            strokeWidth={1.85}
+                          />
+                          <span>Blocked &amp; Muted Users</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setActiveSettingsSheet('export');
+                            setMoreMenuOpen(false);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer"
+                        >
+                          <Download
+                            className="w-[17px] h-[17px] text-slate-500 dark:text-slate-400 shrink-0"
+                            strokeWidth={1.85}
+                          />
+                          <span>Export My Data &amp; Archive</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setActiveSettingsSheet('language');
+                            setMoreMenuOpen(false);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer"
+                        >
+                          <Globe
+                            className="w-[17px] h-[17px] text-slate-500 dark:text-slate-400 shrink-0"
+                            strokeWidth={1.85}
+                          />
+                          <span>Language &amp; Region</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setActiveSettingsSheet('accessibility');
+                            setMoreMenuOpen(false);
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer"
+                        >
+                          <Eye
+                            className="w-[17px] h-[17px] text-slate-500 dark:text-slate-400 shrink-0"
+                            strokeWidth={1.85}
+                          />
+                          <span>Accessibility &amp; Display</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
                           onClick={() => {
                             setSettingsModalOpen(true);
                             setMoreMenuOpen(false);
                           }}
-                          className="w-full px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold flex items-center gap-2 cursor-pointer"
+                          className="w-full px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer"
                         >
-                          <Settings className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Settings &amp; Security</span>
+                          <Lock
+                            className="w-[17px] h-[17px] text-slate-500 dark:text-slate-400 shrink-0"
+                            strokeWidth={1.85}
+                          />
+                          <span>Session &amp; Device Security</span>
                         </button>
                         <button
                           type="button"
+                          role="menuitem"
                           onClick={() => {
-                            setQrModalOpen(true);
+                            setActiveSettingsSheet('help');
                             setMoreMenuOpen(false);
                           }}
-                          className="w-full px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium cursor-pointer"
+                          className="w-full px-3 py-2.5 rounded-xl text-left text-[13.5px] font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 flex items-center gap-3 transition-colors cursor-pointer"
                         >
-                          Show QR Profile Card
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPlansModalTab('pitch');
-                            setPlansModalOpen(true);
-                            setMoreMenuOpen(false);
-                          }}
-                          className="w-full px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium cursor-pointer"
-                        >
-                          AI Verified Pitch Generator
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onUpdateProfile({
-                              hideCommunitiesOnProfile: !user.hideCommunitiesOnProfile,
-                            });
-                            setMoreMenuOpen(false);
-                          }}
-                          className="w-full px-3.5 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium cursor-pointer"
-                        >
-                          {user.hideCommunitiesOnProfile
-                            ? 'Show Communities on Profile'
-                            : 'Hide Communities on Profile'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReturnToInsights(false);
-                            setMembershipTierOpen(true);
-                            setMoreMenuOpen(false);
-                          }}
-                          className="w-full px-3.5 py-2 text-left text-[#4F39F6] dark:text-[#818CF8] hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold cursor-pointer"
-                        >
-                          Manage Plans &amp; Add-Ons ({user.tier.toUpperCase()})
+                          <HelpCircle
+                            className="w-[17px] h-[17px] text-slate-500 dark:text-slate-400 shrink-0"
+                            strokeWidth={1.85}
+                          />
+                          <span>Help Center &amp; Support</span>
                         </button>
                       </div>
                     )}
@@ -1900,8 +1971,8 @@ export function ProfileView({
                   onClick={() => setQrMaxBrightness((prev) => !prev)}
                   className={`h-8.5 px-3.5 rounded-full border text-[12px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                     qrMaxBrightness
-                      ? 'border-amber-300 bg-amber-50 text-amber-800 shadow-2xs'
-                      : 'border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'border-slate-300 dark:border-slate-200 bg-white text-slate-900 shadow-sm'
+                      : 'border-slate-200/90 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/75 dark:hover:bg-slate-700'
                   }`}
                 >
                   <Sun className="w-3.5 h-3.5" />
@@ -2039,6 +2110,12 @@ export function ProfileView({
           setPlansModalTab('plans');
           setPlansModalOpen(true);
         }}
+        onToggleHideCommunities={() =>
+          onUpdateProfile({ hideCommunitiesOnProfile: !user.hideCommunitiesOnProfile })
+        }
+        onToggleHideConnections={() =>
+          onUpdateProfile({ hideConnectionsOnProfile: !user.hideConnectionsOnProfile })
+        }
         onMessageUser={onMessageUser}
         onOpenUserProfile={onOpenUserProfile}
       />
@@ -2054,6 +2131,12 @@ export function ProfileView({
           setPlansModalTab('plans');
           setPlansModalOpen(true);
         }}
+        onToggleHideCommunities={() =>
+          onUpdateProfile({ hideCommunitiesOnProfile: !user.hideCommunitiesOnProfile })
+        }
+        onToggleHideConnections={() =>
+          onUpdateProfile({ hideConnectionsOnProfile: !user.hideConnectionsOnProfile })
+        }
         followedAuthorIds={followedAuthorIds}
         onToggleFollow={onToggleFollowAuthor}
         onMessageUser={onMessageUser}
@@ -2090,6 +2173,16 @@ export function ProfileView({
         onUpdateProfile={onUpdateProfile}
         onSimulatePushNotification={onSimulatePushNotification}
         onResetDefaults={onResetWorkspace}
+      />
+
+      <ProfileSettingsSheetsModal
+        activeSheet={activeSettingsSheet}
+        onClose={() => setActiveSettingsSheet(null)}
+        user={user}
+        nests={nests}
+        seeds={seeds}
+        darkMode={darkMode}
+        onSetDarkMode={onSetDarkMode}
       />
 
       <ProfilePhotoFramesModal

@@ -936,7 +936,7 @@ export function EventsPanel({
           <button
             type="button"
             onClick={() => toggleRsvp(selectedEvent.id)}
-            className={`h-11 px-5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+            className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-[13px] font-medium inline-flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-[0.97] cursor-pointer whitespace-nowrap ${
               isAttending
                 ? 'bg-[#EFF3F8] hover:bg-[#E2E8F0] dark:bg-slate-800 dark:hover:bg-slate-700 text-[#334155] dark:text-slate-200'
                 : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 hover:border-[#6338F6]'
@@ -944,7 +944,7 @@ export function EventsPanel({
           >
             {isAttending && (
               <Check
-                className="w-3.5 h-3.5 text-[#334155] dark:text-slate-200"
+                className="w-3.5 h-3.5 text-[#334155] dark:text-slate-200 shrink-0"
                 strokeWidth={2.5}
               />
             )}
@@ -1290,15 +1290,15 @@ export function EventsPanel({
                         e.stopPropagation();
                         toggleRsvp(evt.id);
                       }}
-                      className={`h-9 px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
+                      className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 shrink-0 transition-all active:scale-[0.97] cursor-pointer whitespace-nowrap ${
                         isAttending
                           ? 'bg-[#EFF3F8] hover:bg-[#E2E8F0] dark:bg-slate-800 dark:hover:bg-slate-700 text-[#334155] dark:text-slate-200'
-                          : 'bg-gradient-to-r from-[#6D3DF7] to-[#5B3CF5] text-white shadow-xs hover:brightness-105'
+                          : 'bg-gradient-to-r from-[#6D3DF7] to-[#5B3CF5] text-white font-semibold shadow-xs hover:brightness-105'
                       }`}
                     >
                       {isAttending && (
                         <Check
-                          className="w-3.5 h-3.5 text-[#334155] dark:text-slate-200"
+                          className="w-3.5 h-3.5 text-[#334155] dark:text-slate-200 shrink-0"
                           strokeWidth={2.5}
                         />
                       )}

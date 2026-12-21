@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
-  ArrowRight,
   Calendar,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   MessageSquare,
-  Search,
   Sparkles,
   Users,
   X,
@@ -50,13 +48,11 @@ export function NestsLeftSidebar({
   onToggleJoinNest,
   onOpenCreateNest,
   onOpenRustMatcher,
-  onOpenPeopleSearch,
   onOpenUserProfile,
 }: NestsLeftSidebarProps) {
-  const [directorySearch, setDirectorySearch] = useState('');
   const [showDiscover, setShowDiscover] = useState(false);
 
-  const combinedQuery = (directorySearch || searchQuery).trim().toLowerCase();
+  const combinedQuery = searchQuery.trim().toLowerCase();
 
   const filteredNests = useMemo(() => {
     if (!combinedQuery) return nests;
@@ -116,7 +112,7 @@ export function NestsLeftSidebar({
             className={`w-4 h-4 shrink-0 ${
               isInNests && eventsViewOpen
                 ? 'text-white'
-                : 'text-[#5B43F6] dark:text-[#A5B4FC]'
+                : 'text-slate-500 dark:text-slate-400'
             }`}
           />
           <span className="truncate">Events</span>
@@ -130,36 +126,8 @@ export function NestsLeftSidebar({
           }}
           className="h-10 px-3 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#6338F6]/50 hover:bg-[#FAF9FF] dark:hover:bg-slate-800 shadow-[0_2px_8px_rgba(15,23,42,0.03)] text-[12.5px] font-semibold text-slate-800 dark:text-white inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
         >
-          <Sparkles className="w-3.5 h-3.5 text-[#5B43F6] dark:text-[#A5B4FC] shrink-0" />
+          <Sparkles className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
           <span className="truncate">Create a Nest</span>
-        </button>
-      </div>
-
-      {/* Rounded White Search Pill + Soft Lavender AI Star Icon Button */}
-      <div className="relative flex items-center">
-        <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3.5 pointer-events-none" />
-        <input
-          type="text"
-          value={directorySearch}
-          onChange={(e) => setDirectorySearch(e.target.value)}
-          placeholder="Search Nests, people, or topics..."
-          className="w-full h-11 pl-10 pr-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] text-xs sm:text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B43F6]/20 focus:border-[#5B43F6] transition-all"
-        />
-        <button
-          type="button"
-          onClick={() => {
-            if (onOpenPeopleSearch) {
-              onOpenPeopleSearch(directorySearch);
-            } else {
-              onOpenRustMatcher();
-            }
-            onCloseMobile();
-          }}
-          title="AI People Finder"
-          aria-label="Open AI People Finder"
-          className="w-8 h-8 rounded-full flex items-center justify-center absolute right-1.5 bg-[#EFEAFF] hover:bg-[#E4DCFF] dark:bg-indigo-950/80 dark:hover:bg-indigo-900 text-[#633BF5] dark:text-[#A5B4FC] transition-colors cursor-pointer"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
         </button>
       </div>
 
@@ -167,7 +135,7 @@ export function NestsLeftSidebar({
       <div className="space-y-3">
         <div className="flex items-center justify-between px-0.5">
           <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#5B43F6] dark:text-[#818CF8]" />
+            <Users className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <h2 className="text-[14px] font-bold text-slate-900 dark:text-white">
               Your Nests
             </h2>
@@ -178,10 +146,10 @@ export function NestsLeftSidebar({
               onOpenRustMatcher();
               onCloseMobile();
             }}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:underline whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:underline whitespace-nowrap cursor-pointer"
           >
             <span>Discover more</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -196,8 +164,8 @@ export function NestsLeftSidebar({
                 onClick={() => handlePickNest(nest.id)}
                 className={`w-full text-left p-3 rounded-2xl border transition-all cursor-pointer ${
                   selected
-                    ? 'bg-[#F7F8FF] dark:bg-indigo-950/35 border-[#5B43F6]/50 ring-1 ring-[#5B43F6]/20'
-                    : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'bg-[#FAF9FF] dark:bg-indigo-950/35 border-[#9B87F5] dark:border-[#6366F1]/70 shadow-[0_2px_10px_rgba(91,67,246,0.06)]'
+                    : 'bg-white dark:bg-slate-900 border-slate-200/85 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -225,7 +193,7 @@ export function NestsLeftSidebar({
                     </div>
                     <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="font-mono tabular-nums">
+                      <span className="tabular-nums">
                         {nest.activeMembers} active members
                       </span>
                     </div>
@@ -233,7 +201,7 @@ export function NestsLeftSidebar({
 
                   <ChevronRight
                     className={`w-4 h-4 shrink-0 ${
-                      selected ? 'text-[#5B43F6] dark:text-[#818CF8]' : 'text-[#5B43F6]/70'
+                      selected ? 'text-[#5B43F6] dark:text-[#818CF8]' : 'text-slate-400'
                     }`}
                   />
                 </div>
@@ -243,7 +211,7 @@ export function NestsLeftSidebar({
                     {nest.tags.slice(0, 3).map((tag) => (
                       <span
                         key={tag}
-                        className="px-2.5 py-0.5 rounded-full bg-[#F1F4FA] dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                        className="px-2.5 py-0.5 rounded-full bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200/75 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300"
                       >
                         {tag}
                       </span>
@@ -342,12 +310,12 @@ export function NestsLeftSidebar({
             </div>
           )}
 
-          {/* Bottom "See more" bar matching attached screenshot */}
+          {/* Bottom "See more" matching View all below Home */}
           <button
             type="button"
             onClick={() => setShowDiscover((s) => !s)}
             aria-expanded={showDiscover}
-            className="w-full py-2.5 px-4 rounded-2xl border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50/90 dark:hover:bg-slate-800/50 text-[12.5px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="w-full pt-2 pb-0.5 flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
           >
             <span>{showDiscover ? 'Show less' : 'See more'}</span>
             {showDiscover ? (
@@ -362,7 +330,7 @@ export function NestsLeftSidebar({
       {/* DIRECT MESSAGES SECTION */}
       <div className="space-y-3 pt-1">
         <div className="flex items-center gap-2 px-0.5">
-          <MessageSquare className="w-4 h-4 text-[#5B43F6] dark:text-[#818CF8]" />
+          <MessageSquare className="w-4 h-4 text-slate-500 dark:text-slate-400" />
           <h2 className="text-[14px] font-bold text-slate-900 dark:text-white">
             Direct Messages
           </h2>
