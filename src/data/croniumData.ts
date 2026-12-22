@@ -199,9 +199,9 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
   },
   plus: {
     id: 'plus',
-    name: 'Cronium Plus',
+    name: 'Cronium Pro',
     price: '$4.99/mo',
-    tagline: 'More community slots, longer Seeds sessions, and Purple badge verification.',
+    tagline: 'More community slots, longer Seeds sessions, higher-quality networks, and Purple badge verification.',
     nestsLimit: 5,
     seedsMinutesLimit: 30,
     connectionsLabel: 'Up to 50 Connections/day',
@@ -216,9 +216,9 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
   },
   pro: {
     id: 'pro',
-    name: 'Cronium Pro',
+    name: 'Cronium Ultra',
     price: '$9.99/mo',
-    tagline: 'Full community access, 10 Nests, Gold badge verification, and zero ads.',
+    tagline: 'Ultimate community access, 10 Nests, AI profile & job tools, Gold badge verification, and zero ads.',
     nestsLimit: 10,
     seedsMinutesLimit: 40,
     connectionsLabel: 'Unlimited Connections',
@@ -327,7 +327,7 @@ export const CURRENT_USER: UserProfile = {
 };
 
 // ============================================================================
-// 18 BRAND-NEW UNIQUE PEER PROFILES (6 Free · 6 Plus/Purple · 6 Pro/Gold)
+// 18 BRAND-NEW UNIQUE PEER PROFILES (6 Free · 6 Pro/Purple · 6 Ultra/Gold)
 // Every profile has a 100% unique avatar, 100% unique cover, and original bio
 // ============================================================================
 export const PEER_PROFILES: Record<string, UserProfile> = {

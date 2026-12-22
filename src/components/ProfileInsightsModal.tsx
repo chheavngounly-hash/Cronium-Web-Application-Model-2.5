@@ -47,7 +47,7 @@ const BOOST_TIERS: Array<{
   {
     id: 'spotlight',
     multiplier: '5x',
-    label: 'Spotlight',
+    label: 'Ultra Boost',
     reach: '6.8K - 7.9K/wk',
     weeklyRange: '6.8K–7.9K',
     views30d: 7100,
@@ -262,7 +262,7 @@ export function ProfileInsightsModal({
                       Subscribe to view profiles
                     </div>
                     <div className="text-[11.5px] text-white/80 leading-snug truncate">
-                      See all 17 viewers &amp; Pro Boost
+                      See all 17 viewers, Pro &amp; Ultra Boost
                     </div>
                   </div>
                 </div>
@@ -281,7 +281,9 @@ export function ProfileInsightsModal({
             ) : (
               <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 flex items-center justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-300">
                 <span className="font-semibold">
-                  Pro Boost active — viewing recent profile visitors
+                  {user.tier === 'pro'
+                    ? 'Cronium Ultra boost active — viewing recent profile visitors'
+                    : 'Cronium Pro boost active — viewing recent profile visitors'}
                 </span>
                 <button
                   type="button"

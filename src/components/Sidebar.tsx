@@ -90,10 +90,10 @@ export function Sidebar({
           <h2 className="text-[13px] font-bold text-slate-900 dark:text-white">Your Nests</h2>
           <button
             type="button"
-            onClick={() => handleNavClick('nests')}
+            onClick={() => handleNavClick('home')}
             className="text-xs font-semibold text-[#5B43F6] dark:text-[#818CF8] hover:underline cursor-pointer"
           >
-            Discover
+            Discover more
           </button>
         </div>
 

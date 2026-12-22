@@ -1866,7 +1866,7 @@ export default function App() {
       <div
         className={`flex-1 w-full ${
           activeSection === 'nests' ? 'max-w-[1356px]' : 'max-w-[1260px]'
-        } mx-auto px-4 sm:px-6 py-5 flex items-start gap-6`}
+        } mx-auto px-4 sm:px-6 py-5 flex items-start gap-[22px]`}
       >
         {activeSection === 'profile' || activeSection === 'home' ? (
           <Sidebar
@@ -1961,7 +1961,7 @@ export default function App() {
           )}
 
           {activeSection === 'nests' && (
-            <div className="w-full flex flex-col xl:flex-row items-start gap-5">
+            <div className="w-full flex flex-col xl:flex-row items-start gap-[22px]">
               <NestsView
                 nests={nests}
                 activeNestId={activeNestId}

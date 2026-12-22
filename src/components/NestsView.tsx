@@ -524,7 +524,7 @@ export function NestsView({
 
   return (
     <>
-      <section className="view-enter flex-1 min-w-0 w-full max-w-[580px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs flex flex-col h-[calc(100vh-6.75rem)] min-h-[660px] max-h-[820px]">
+      <section className="view-enter flex-1 min-w-0 w-full max-w-[584px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs flex flex-col h-[calc(100vh-6.75rem)] min-h-[660px] max-h-[820px]">
         {eventsViewOpen ? (
           <EventsPanel
             nests={nests}
@@ -1521,7 +1521,7 @@ export function NestsView({
                           key={`${activeChannel.id}_ib_${idx}`}
                           type="button"
                           onClick={() => handleUseIcebreakerPill(promptText)}
-                          className="px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-700 hover:border-[#5B43F6]/60 hover:bg-[#F8F7FF] dark:hover:bg-indigo-950/40 text-[12px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 shadow-2xs transition-colors cursor-pointer"
+                          className="px-4 py-2 rounded-full bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-700 hover:border-[#5B43F6]/60 hover:bg-[#F8F7FF] dark:hover:bg-indigo-950/40 text-[13.5px] leading-snug font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 shadow-2xs transition-colors cursor-pointer"
                         >
                           {promptText}
                         </button>

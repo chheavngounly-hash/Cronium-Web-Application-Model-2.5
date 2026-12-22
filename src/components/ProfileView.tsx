@@ -394,7 +394,7 @@ export function ProfileView({
   }, [isOwnProfile, seeds, user.id, postsSort]);
 
   const tierMultiplier =
-    user.tier === 'pro' ? 'Pro 3x' : user.tier === 'plus' ? 'Plus 2x' : 'Standard 1x';
+    user.tier === 'pro' ? 'Ultra 3x' : user.tier === 'plus' ? 'Pro 2x' : 'Standard 1x';
 
   const displayedViews =
     insightsRange === '30d'
@@ -488,7 +488,7 @@ export function ProfileView({
   return (
     <div className="view-enter w-full space-y-4">
       {/* 2-Column Profile Layout: Main Column + Right Sidebar inside Me */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-[22px] items-start">
         {/* LEFT/MAIN COLUMN (Hero, Verified Links, Highlights, Posts) */}
         <div className="xl:col-span-7 space-y-4 min-w-0">
           {/* 1. HERO PROFILE CARD */}
@@ -2107,8 +2107,9 @@ export function ProfileView({
         joinedNests={joinedNests}
         onOpenNest={onOpenNest}
         onOpenUpgrade={() => {
-          setPlansModalTab('plans');
-          setPlansModalOpen(true);
+          setCommunitiesModalOpen(false);
+          setReturnToInsights(false);
+          setMembershipTierOpen(true);
         }}
         onToggleHideCommunities={() =>
           onUpdateProfile({ hideCommunitiesOnProfile: !user.hideCommunitiesOnProfile })
@@ -2128,8 +2129,9 @@ export function ProfileView({
         isOwnProfile={isOwnProfile}
         onOpenNest={onOpenNest}
         onOpenUpgrade={() => {
-          setPlansModalTab('plans');
-          setPlansModalOpen(true);
+          setConnectionsModalOpen(false);
+          setReturnToInsights(false);
+          setMembershipTierOpen(true);
         }}
         onToggleHideCommunities={() =>
           onUpdateProfile({ hideCommunitiesOnProfile: !user.hideCommunitiesOnProfile })

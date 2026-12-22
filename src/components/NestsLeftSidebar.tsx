@@ -409,7 +409,7 @@ export function NestsLeftSidebar({
   return (
     <>
       {/* Desktop Sticky Left Rail */}
-      <aside className="hidden lg:block w-[336px] xl:w-[356px] shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-0.5">
+      <aside className="hidden lg:block w-[336px] xl:w-[356px] shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto">
         {sidebarCard}
       </aside>
 

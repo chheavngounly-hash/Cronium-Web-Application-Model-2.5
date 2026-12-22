@@ -1349,9 +1349,9 @@ export function SettingsAndLockModal({
 
   const planLabel =
     user.tier === 'pro'
-      ? 'Executive Plan'
+      ? 'Cronium Ultra'
       : user.tier === 'plus'
-        ? 'Cronium Plus'
+        ? 'Cronium Pro'
         : 'Free Plan';
 
   const handleUnlockPin = (e: React.FormEvent) => {

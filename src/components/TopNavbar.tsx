@@ -130,7 +130,7 @@ export function TopNavbar({
         {/* Center Zone: Fixed-Order Primary Feature Tabs (Centered Over Nests Second Layout) */}
         <nav
           aria-label="Primary features"
-          className="h-full flex items-stretch justify-center gap-2 sm:gap-4 lg:gap-5 xl:gap-6 overflow-x-auto xl:absolute xl:inset-y-0 xl:left-[calc(50%+18px)] xl:-translate-x-1/2"
+          className="h-full flex items-stretch justify-center gap-2 sm:gap-4 lg:gap-5 xl:gap-6 overflow-x-auto xl:absolute xl:inset-y-0 xl:left-[calc(50%+16px)] xl:-translate-x-1/2"
         >
           {orderedTabs.map((tabId) => {
             const active = activeSection === tabId;

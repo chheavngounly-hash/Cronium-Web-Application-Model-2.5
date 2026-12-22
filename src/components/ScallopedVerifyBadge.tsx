@@ -11,8 +11,8 @@ interface ScallopedVerifyBadgeProps {
 
 /**
  * Outlined scalloped rosette seal with bold rounded checkmark.
- * - `purple` (#633BF5): Cronium Plus (2nd tier) verification badge
- * - `gold` (#F59E0B): Cronium Pro (3rd tier) verification badge
+ * - `purple` (#633BF5): Cronium Pro (2nd tier) verification badge
+ * - `gold` (#F59E0B): Cronium Ultra (3rd tier) verification badge
  */
 export function ScallopedVerifyBadge({
   variant,
@@ -35,8 +35,8 @@ export function ScallopedVerifyBadge({
   const resolvedTitle =
     title ??
     (variant === 'gold'
-      ? 'Cronium Pro Gold Verified'
-      : 'Cronium Plus Purple Verified');
+      ? 'Cronium Ultra Gold Verified'
+      : 'Cronium Pro Purple Verified');
 
   return (
     <span

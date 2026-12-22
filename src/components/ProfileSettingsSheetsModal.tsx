@@ -94,7 +94,7 @@ const HELP_ARTICLES = [
     id: 'h2',
     title: 'How Cronium verification badges work',
     summary:
-      'Verified badges confirm identity, active community standing, or Plus / Pro membership tiers.',
+      'Verified badges confirm identity, active community standing, or Cronium Pro / Ultra membership tiers.',
   },
   {
     id: 'h3',

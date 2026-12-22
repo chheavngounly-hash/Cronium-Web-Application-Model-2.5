@@ -40,12 +40,12 @@ export function ProfileSummaryCard({
   );
 
   const tierBadgeLabel =
-    user.tier === 'pro' ? 'PRO' : user.tier === 'plus' ? 'PLUS' : null;
+    user.tier === 'pro' ? 'ULTRA' : user.tier === 'plus' ? 'PRO' : null;
   const manageCtaLabel =
     user.tier === 'pro'
-      ? 'Manage Pro Account'
+      ? 'Manage Ultra Account'
       : user.tier === 'plus'
-        ? 'Manage Plus Account'
+        ? 'Manage Pro Account'
         : 'Upgrade to Pro';
   const badgeVariant = resolveUserBadgeVariant(user.tier, user.verifiedColor);
 
@@ -72,7 +72,7 @@ export function ProfileSummaryCard({
       <div className="h-[4px] w-full bg-gradient-to-r from-[#C084FC] via-[#7C3AED] to-[#4F39F6]" />
 
       <div className="p-4">
-        {/* Identity Row: Avatar with Purple Melding Ring + Tier Label Below (Plus/Pro only) + Name/Role */}
+        {/* Identity Row: Avatar with Purple Melding Ring + Tier Label Below (Pro/Ultra only) + Name/Role */}
         <button
           type="button"
           onClick={handleOpenProfile}
